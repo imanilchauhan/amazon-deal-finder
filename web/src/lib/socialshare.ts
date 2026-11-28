@@ -3,6 +3,7 @@
  * WhatsApp Channel): a branded deal card drawn in the browser plus a caption per platform.
  * The owner still presses Post in each app; nothing here posts on its own.
  */
+import { siteUrl } from "./site-url";
 import { money, shortTitle } from "./format";
 
 export type Shareable = {
@@ -18,7 +19,7 @@ export type Shareable = {
   currency?: string;
 };
 
-export const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://cartcrush.in").replace(/\/$/, "");
+export const SITE = siteUrl();
 const DISCLOSURE = "As an Amazon Associate I earn from qualifying purchases.";
 
 /** Facebook Page: the link goes in the post (no "comment for link" bait). */
