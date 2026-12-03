@@ -40,7 +40,8 @@ export const metadata: Metadata = {
   },
   robots: { index: true, follow: true },
   // Google Search Console ownership (public by design: it appears in the page head).
-  verification: { google: "f4J5jy714hQbYwgNYIr-thm-04zeb2r6kesYM2vxf9c" },
+  // Search Console ownership tokens (keep the old one: removing it can un-verify that owner).
+  verification: { google: ["f4J5jy714hQbYwgNYIr-thm-04zeb2r6kesYM2vxf9c", "FbzWBfm3RNJIsgVgTFaJy7jLSXiJyHzx4Yn7CKWTiI4"] },
   category: "shopping",
   // AdSense site ownership (only once an AdSense account id is configured).
   ...(adsEnabled() ? { other: { "google-adsense-account": ADSENSE_CLIENT } } : {}),
