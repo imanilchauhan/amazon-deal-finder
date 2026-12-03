@@ -12,7 +12,7 @@ export default function Privacy() {
   return (
     <main className="prose">
       <h1>Privacy policy</h1>
-      <p>Last updated: 28 November 2026. This policy covers the cartcrush.in website and the CartCrush app for Android and iPhone.</p>
+      <p>Last updated: 3 December 2026. This policy covers the cartcrush.in website and the CartCrush app for Android and iPhone.</p>
       <h2>What we collect</h2>
       <p>
         CartCrush does not ask you to create an account and does not collect your name or payment details. We only collect
@@ -24,6 +24,18 @@ export default function Privacy() {
         When you click a link to Amazon or another store, that store may set cookies to record that you came from
         CartCrush, so we can earn a commission if you buy something. Those cookies are controlled by the store and covered
         by its own privacy policy, for example Amazon.in&apos;s privacy notice.
+      </p>
+      <h2 id="analytics">Analytics</h2>
+      <p>
+        We use Google Analytics, loaded through Google Tag Manager, to count visits and see which pages and deals people
+        find useful. Google sets cookies to tell visits apart and collects details such as the pages you view, the site you
+        came from, your browser and device, and your approximate location (from your IP address). We see this only as
+        totals; it doesn&apos;t tell us who you are. You can block it with your browser&apos;s cookie settings or the{" "}
+        <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">Google Analytics opt-out add-on</a>. Read{" "}
+        <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">
+          how Google uses information from sites that use its services
+        </a>
+        .
       </p>
       {adsEnabled() && (
         <>

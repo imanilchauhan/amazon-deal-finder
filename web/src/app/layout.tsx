@@ -4,6 +4,8 @@ import { Footer, Header, JsonLd } from "@/components/SiteChrome";
 import { getDeals, lastChecked } from "@/lib/deals";
 import { SITE, SOCIALS } from "@/lib/site";
 import { ADSENSE_CLIENT, adsEnabled } from "@/lib/ads";
+
+const GTM_ID = "GTM-WQZ97RKX";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -74,6 +76,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const checked = lastChecked(await getDeals());
   return (
     <html lang="en-IN" className={`${inter.variable} ${display.variable}`}>
+      <head>
+        {/* Google tag (GTM-WQZ97RKX, for Google Analytics 4): the owner's snippet, as given. */}
+        <script async src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());",
+          }}
+        />
+      </head>
       <body>
         <JsonLd data={orgJsonLd} />
         <Header checked={checked} />
