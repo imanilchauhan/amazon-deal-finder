@@ -1,6 +1,5 @@
 "use client";
 
-import Script from "next/script";
 import { useEffect, useRef } from "react";
 import { ADSENSE_CLIENT, AD_SLOTS, adsEnabled } from "@/lib/ads";
 import s from "./ads.module.css";
@@ -11,19 +10,10 @@ declare global {
   }
 }
 
-/** Loads AdSense on this page (Auto ads + any AdSlot). Renders nothing until AdSense is configured. */
+/** The AdSense code now sits in the root layout's <head> (as AdSense verification expects). Kept as a
+ * no-op so the pages that render it still build. */
 export function AdsScript() {
-  // The AdSense code now sits in the root layout's <head>; kept so pages that import it still build.
-  if (adsEnabled()) return null;
-  return (
-    <Script
-      id="adsense"
-      async
-      strategy="afterInteractive"
-      crossOrigin="anonymous"
-      src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
-    />
-  );
+  return null;
 }
 
 /** One labelled ad unit, kept apart from the Amazon buttons so it can't be mistaken for a deal. */
