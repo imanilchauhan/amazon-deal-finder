@@ -1046,3 +1046,18 @@
   font-weight: 600;
   text-decoration: none;
 }
+
+/* Trending on Amazon (Best Sellers / Movers & Shakers), shown instead of "% off" when it isn't a deal */
+.trendBadge {
+  background: #d97706;
+}
+.trendTag {
+  color: #b45309;
+  background: #fef3c7;
+}
+.trendLine {
+  color: #b45309;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

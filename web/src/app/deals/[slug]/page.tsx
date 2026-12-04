@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { DealGrid } from "@/components/DealGrid";
 import { JsonLd } from "@/components/SiteChrome";
 import { getActiveProducts, getDeal, getEndedDeals, similarDeals, type Deal } from "@/lib/deals";
+import { trendText } from "@/lib/deal-model";
 import { asinFromSlug, istDateTime, money } from "@/lib/format";
 import { AMAZON_DISCLOSURE, PRICE_DISCLAIMER, SITE } from "@/lib/site";
 import s from "./deal.module.css";
@@ -33,11 +34,15 @@ export async function generateMetadata({ params }: PageProps<"/deals/[slug]">): 
       robots: { index: false, follow: true },
     };
   }
-  const onSale = deal.discountPct > 0;
-  const title = onSale
+  const onSale = deal.discountPct > 0 && !deal.trendOnly;
+  const title = deal.trendOnly
+    ? `${deal.shortTitle} – trending on Amazon at ${money(deal.price, deal.currency)}`
+    : onSale
     ? `${deal.shortTitle} at ${money(deal.price, deal.currency)} (${deal.discountPct}% off)`
     : `${deal.shortTitle} – ${money(deal.price, deal.currency)} on Amazon`;
-  const description = !onSale
+  const description = deal.trendOnly
+    ? `${deal.shortTitle} is trending on Amazon India (${trendText(deal)}) at ${money(deal.price, deal.currency)}. Not a discount deal: shown because many people are buying it. Price checked ${istDateTime(deal.checkedAt)}.`
+    : !onSale
     ? `${deal.shortTitle} is one of our picks on Amazon India at ${money(deal.price, deal.currency)}. Price checked ${istDateTime(deal.checkedAt)}.`
     : `${deal.shortTitle} is ${deal.discountPct}% off on Amazon: ${money(deal.price, deal.currency)} instead of ${money(
     deal.originalPrice,
@@ -103,7 +108,13 @@ async function DealDetails({ params }: { params: PageProps<"/deals/[slug]">["par
           images={deal.images}
           alt={deal.shortTitle}
           mediaClass={s.media}
-          badge={deal.active && deal.discountPct > 0 ? <span className={s.badge}>-{deal.discountPct}%</span> : null}
+          badge={
+            !deal.active ? null : deal.trendOnly ? (
+              <span className={`${s.badge} ${s.trendBadge}`}>📈 Trending</span>
+            ) : deal.discountPct > 0 ? (
+              <span className={s.badge}>-{deal.discountPct}%</span>
+            ) : null
+          }
         />
 
         <div className={s.info}>
@@ -113,7 +124,11 @@ async function DealDetails({ params }: { params: PageProps<"/deals/[slug]">["par
           {deal.active && (
           <div className={s.priceBox}>
             <span className={s.price}>{money(deal.price, deal.currency)}</span>
-            {deal.discountPct > 0 && (
+            {deal.trending && <span className={s.trend}>📈 {trendText(deal)}</span>}
+            {deal.trendOnly && (
+              <span className={s.was}>Not a discount deal: we show it because lots of people are buying it right now.</span>
+            )}
+            {deal.discountPct > 0 && !deal.trendOnly && (
               <>
                 <span className={s.was}>
                   Regular price <s>{money(deal.originalPrice, deal.currency)}</s>

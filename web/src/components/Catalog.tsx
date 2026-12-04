@@ -34,6 +34,8 @@ type State = {
   cats: string[];
   bands: string[];
   minOff: number;
+  /** Only products trending on Amazon (Best Sellers / Movers & Shakers) */
+  trend: boolean;
   brands: string[];
   genders: string[];
   sort: Sort;
@@ -44,7 +46,7 @@ type State = {
   /** the question itself, shown above the results */
   ask: string;
 };
-const EMPTY: State = { cats: [], bands: [], minOff: 0, brands: [], genders: [], sort: "discount", q: "", max: 0, min: 0, ask: "" };
+const EMPTY: State = { cats: [], bands: [], minOff: 0, trend: false, brands: [], genders: [], sort: "discount", q: "", max: 0, min: 0, ask: "" };
 
 const list = (v: string | null) => (v ? v.split(",").filter(Boolean) : []);
 
@@ -55,6 +57,7 @@ function fromUrl(): State {
     cats: list(p.get("cat")),
     bands: list(p.get("price")),
     minOff: Number(p.get("off") ?? 0) || 0,
+    trend: p.get("trending") === "1",
     brands: list(p.get("brand")),
     genders: list(p.get("for")),
     sort: sort && sort in SORTS ? sort : "discount",
@@ -70,6 +73,7 @@ function toUrl(st: State): string {
   if (st.cats.length) p.set("cat", st.cats.join(","));
   if (st.bands.length) p.set("price", st.bands.join(","));
   if (st.minOff) p.set("off", String(st.minOff));
+  if (st.trend) p.set("trending", "1");
   if (st.brands.length) p.set("brand", st.brands.join(","));
   if (st.genders.length) p.set("for", st.genders.join(","));
   if (st.sort !== "discount") p.set("sort", st.sort);
@@ -112,6 +116,7 @@ export function Catalog({ deals, categories }: { deals: Deal[]; categories?: { s
     for (const d of deals) if (d.brand) m.set(d.brand, (m.get(d.brand) ?? 0) + 1);
     return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
   }, [deals]);
+  const trendCount = useMemo(() => deals.filter((d) => d.trending).length, [deals]);
   const catCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const d of deals) m.set(d.category, (m.get(d.category) ?? 0) + 1);
@@ -127,6 +132,7 @@ export function Catalog({ deals, categories }: { deals: Deal[]; categories?: { s
           (!st.cats.length || st.cats.includes(d.category)) &&
           (!bands.length || bands.some((b) => d.price >= b.min && d.price < b.max)) &&
           d.discountPct >= st.minOff &&
+          (!st.trend || d.trending) &&
           (!st.brands.length || st.brands.includes(d.brand)) &&
           (!st.genders.length || st.genders.includes(d.gender)) &&
           (!st.max || d.price <= st.max) &&
@@ -161,7 +167,7 @@ export function Catalog({ deals, categories }: { deals: Deal[]; categories?: { s
   }, [deals, st, visible.length]);
 
   const activeCount =
-    st.cats.length + st.bands.length + st.brands.length + st.genders.length + (st.minOff ? 1 : 0) + (st.q ? 1 : 0) + (st.max || st.min ? 1 : 0);
+    st.cats.length + st.bands.length + st.brands.length + st.genders.length + (st.minOff ? 1 : 0) + (st.trend ? 1 : 0) + (st.q ? 1 : 0) + (st.max || st.min ? 1 : 0);
   const clear = () => update({ ...EMPTY, sort: st.sort });
   const visibleCats = categories?.filter((c) => catCounts.get(c.slug));
 
@@ -188,6 +194,15 @@ export function Catalog({ deals, categories }: { deals: Deal[]; categories?: { s
           </label>
         ))}
       </fieldset>
+      {trendCount > 0 && (
+        <fieldset>
+          <legend>Popular</legend>
+          <label className={s.check}>
+            <input type="checkbox" checked={st.trend} onChange={() => update({ trend: !st.trend })} />
+            <span>📈 Trending on Amazon ({trendCount})</span>
+          </label>
+        </fieldset>
+      )}
       <fieldset>
         <legend>Discount</legend>
         <div className={s.chips}>

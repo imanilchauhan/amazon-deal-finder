@@ -93,7 +93,7 @@ export default async function Home() {
           <h1>Today&apos;s best price drops, picked for you.</h1>
         </div>
         <p className={h.lead}>
-          We check Amazon India every few hours and keep only real discounts. One card per product, no repeats, {all.length}{" "}
+          We check Amazon India every few hours for real discounts and what's trending. One card per product, no repeats, {all.length}{" "}
           live deals right now.
         </p>
       </section>

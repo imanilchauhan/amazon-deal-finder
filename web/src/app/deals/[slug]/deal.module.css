@@ -205,3 +205,13 @@
   }
 }
 
+
+.trendBadge {
+  background: #d97706;
+}
+.trend {
+  display: block;
+  margin: 4px 0;
+  color: #b45309;
+  font-weight: 700;
+}
