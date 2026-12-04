@@ -3,8 +3,13 @@
  * build time, so each guide always shows what is on offer right now.
  * Advice only — never quote a specific product price in the copy; the live list does that.
  */
+import { MORE_GUIDES } from "./guides-more";
+
 export type GuideMatch = {
-  department: string;
+  /** One department, several, or omit to search every department. */
+  department?: string | string[];
+  /** Limit to deals for these people (deal.gender: men, women, kids). */
+  gender?: string[];
   /** Limit to one category; omit to search the whole department. */
   category?: string;
   /** Deal title must match one of these (case-insensitive). */
@@ -32,7 +37,7 @@ export type Guide = {
   dealsHeading: string;
 };
 
-export const GUIDES: Guide[] = [
+const BASE_GUIDES: Guide[] = [
   {
     slug: "best-room-heaters-under-2000",
     title: "Best Room Heaters Under ₹2,000 in India – Live Deals & Buying Guide",
@@ -257,21 +262,31 @@ export const GUIDES: Guide[] = [
   },
 ];
 
+export const GUIDES: Guide[] = [...MORE_GUIDES, ...BASE_GUIDES];
+
 export function getGuide(slug: string): Guide | undefined {
   return GUIDES.find((g) => g.slug === slug);
 }
 
+const depts = (m: GuideMatch): string[] | null =>
+  m.department === undefined ? null : Array.isArray(m.department) ? m.department : [m.department];
+
 /** Guides that belong on a department or category page. */
 export function guidesFor(department: string, category?: string): Guide[] {
-  return GUIDES.filter((g) => g.match.department === department && (!category || !g.match.category || g.match.category === category));
+  return GUIDES.filter((g) => {
+    const ds = depts(g.match);
+    return ds !== null && ds.includes(department) && (!category || !g.match.category || g.match.category === category);
+  });
 }
 
 export function matchesGuide(
-  d: { department: string; category: string; title: string; price: number },
+  d: { department: string; category: string; title: string; price: number; gender?: string },
   m: GuideMatch,
 ): boolean {
-  if (d.department !== m.department) return false;
+  const ds = depts(m);
+  if (ds && !ds.includes(d.department)) return false;
   if (m.category && d.category !== m.category) return false;
+  if (m.gender && !m.gender.includes(d.gender ?? "")) return false;
   if (m.maxPrice && d.price > m.maxPrice) return false;
   const t = d.title.toLowerCase();
   if (m.include && !m.include.some((k) => t.includes(k))) return false;

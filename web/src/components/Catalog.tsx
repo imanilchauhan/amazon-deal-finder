@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Deal } from "@/lib/deals";
-import { titleMatches } from "@/lib/ask";
+import { dealMatches, matchScore } from "@/lib/ask";
 import { withoutVariants } from "@/lib/variants";
 import { money } from "@/lib/format";
 import { DealCard } from "./DealCard";
@@ -123,11 +123,34 @@ export function Catalog({ deals, categories }: { deals: Deal[]; categories?: { s
           (!st.genders.length || st.genders.includes(d.gender)) &&
           (!st.max || d.price <= st.max) &&
           (!st.min || d.price >= st.min) &&
-          (!words.length || titleMatches(d.title, words)),
+          dealMatches(d, words),
       )
       .sort(SORTS[st.sort].fn);
     return withoutVariants(list);
   }, [deals, st]);
+
+  // Nothing fits every word: show the deals that fit the most words (same other filters),
+  // or, failing that, the best deals within the price and "for" filters.
+  const closest = useMemo(() => {
+    if (visible.length) return [];
+    const words = st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const base = deals.filter(
+      (d) =>
+        (!st.genders.length || st.genders.includes(d.gender) || !d.gender) &&
+        (!st.max || d.price <= st.max) &&
+        (!st.min || d.price >= st.min),
+    );
+    let list = words.length
+      ? base
+          .map((d) => ({ d, n: matchScore(d, words) }))
+          .filter((x) => x.n > 0)
+          .sort((a, b) => b.n - a.n || b.d.discountPct - a.d.discountPct)
+          .map((x) => x.d)
+      : [];
+    const related = list.length > 0;
+    if (!list.length) list = [...base].sort((a, b) => b.discountPct - a.discountPct);
+    return withoutVariants(list).slice(0, 12).map((d) => ({ d, related }));
+  }, [deals, st, visible.length]);
 
   const activeCount =
     st.cats.length + st.bands.length + st.brands.length + st.genders.length + (st.minOff ? 1 : 0) + (st.q ? 1 : 0) + (st.max || st.min ? 1 : 0);
@@ -256,15 +279,28 @@ export function Catalog({ deals, categories }: { deals: Deal[]; categories?: { s
             ))}
           </div>
         ) : (
-          <div className={s.empty}>
-            <p>No deals match these filters{st.bands.length ? ` (${st.bands.map((b) => PRICE_BANDS.find((x) => x.id === b)?.label).join(", ")})` : ""}.</p>
-            <button type="button" className={s.buy} onClick={clear}>
-              Clear filters
-            </button>
-            <p className={s.muted}>
-              Cheapest here is {deals.length ? money(Math.min(...deals.map((d) => d.price)), deals[0].currency) : "n/a"}. New deals are added every few hours.
-            </p>
-          </div>
+          <>
+            <div className={s.empty}>
+              <p>
+                No exact match{st.q ? ` for “${st.q}”` : ""}
+                {st.bands.length ? ` (${st.bands.map((b) => PRICE_BANDS.find((x) => x.id === b)?.label).join(", ")})` : ""} right now.
+                {closest.length > 0 && (closest[0].related ? " Here are the closest deals." : " Here are today’s best deals instead.")}
+              </p>
+              <button type="button" className={s.buy} onClick={clear}>
+                Clear filters
+              </button>
+              <p className={s.muted}>
+                Cheapest here is {deals.length ? money(Math.min(...deals.map((d) => d.price)), deals[0].currency) : "n/a"}. New deals are added every few hours.
+              </p>
+            </div>
+            {closest.length > 0 && (
+              <div className={s.grid} key={`closest|${st.q}|${closest.length}`}>
+                {closest.map(({ d }, i) => (
+                  <DealCard key={d.asin} deal={d} priority={i < 4} index={i} onQuickView={setQuick} />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </section>
 
