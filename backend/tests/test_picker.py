@@ -116,3 +116,16 @@ def test_trending_non_deal_is_posted_but_at_most_one_in_four():
                       department="fashion", category="clothing") for i in range(3)]
     assert blocked(trend, [last.__class__(**{**last.__dict__, "at": now - timedelta(hours=9)})] + deals[::-1], now) is None
     assert [d["asin"] for _, d in rank([trend, weak], [], now)] == ["B0TREND001"]
+
+
+def test_every_fourth_slot_goes_to_a_trending_product():
+    from datetime import datetime, timedelta, timezone
+
+    from deal_finder.picker import LogEntry, trend_slot
+
+    now = datetime(2026, 12, 4, 10, tzinfo=timezone.utc)
+    e = lambda h, tr=False: LogEntry(asin=f"B{h}", at=now - timedelta(hours=h), brand="b", family="f",
+                                     department="d", category="c", trending=tr)
+    assert trend_slot([], now)
+    assert not trend_slot([e(3), e(2, True), e(1)], now)
+    assert trend_slot([e(4, True), e(3), e(2), e(1)], now)

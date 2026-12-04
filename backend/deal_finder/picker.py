@@ -124,6 +124,7 @@ class LogEntry:
     department: str
     category: str
     trend_only: bool = False
+    trending: bool = False
 
     @classmethod
     def from_doc(cls, doc: dict, at: datetime) -> "LogEntry":
@@ -132,17 +133,18 @@ class LogEntry:
                    family=family_key(doc.get("title", ""), brand),
                    department=str(doc.get("department") or "uncategorised"),
                    category=str(doc.get("category") or "uncategorised"),
-                   trend_only=is_trend_only(doc, at))
+                   trend_only=is_trend_only(doc, at), trending=is_trending(doc, at))
 
     def to_dict(self) -> dict:
         return {"asin": self.asin, "at": self.at, "brand": self.brand, "family": self.family,
-                "department": self.department, "category": self.category, "trend_only": self.trend_only}
+                "department": self.department, "category": self.category, "trend_only": self.trend_only,
+                "trending": self.trending}
 
     @classmethod
     def from_dict(cls, d: dict) -> "LogEntry":
         return cls(asin=d.get("asin", ""), at=d["at"], brand=d.get("brand", ""), family=d.get("family", ""),
                    department=d.get("department", ""), category=d.get("category", ""),
-                   trend_only=bool(d.get("trend_only")))
+                   trend_only=bool(d.get("trend_only")), trending=bool(d.get("trending")))
 
 
 def log_from_docs(docs: list[dict]) -> list[LogEntry]:
@@ -217,6 +219,13 @@ def score(doc: dict, history: list[LogEntry], when: datetime) -> float:
     if window and window[-1].department == dept:
         s -= BACK_TO_BACK_PENALTY
     return s
+
+
+def trend_slot(history: list[LogEntry], when: datetime) -> bool:
+    """True when none of the last TREND_EVERY - 1 posts was a trending product: this slot is
+    kept for one, so trending products go out about once in every TREND_EVERY posts."""
+    recent = [e for e in history if e.at <= when][-(TREND_EVERY - 1):]
+    return not any(e.trending for e in recent)
 
 
 def rank(docs: list[dict], history: list[LogEntry], when: datetime) -> list[tuple[float, dict]]:

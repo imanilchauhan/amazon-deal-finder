@@ -100,7 +100,7 @@ def pick_deal(docs: list[dict], platforms: list[str], now: datetime,
     needed by the most channels, then the best score (discount, season, audience and variety
     against `history`, the recent post log). `skip` ASINs and variants of `extra_titles`
     (picked earlier in this run) are left out."""
-    from .picker import log_from_docs, rank, recently_on
+    from .picker import is_trending, log_from_docs, rank, recently_on, trend_slot
 
     skip = skip or set()
     when = when or now
@@ -125,6 +125,10 @@ def pick_deal(docs: list[dict], platforms: list[str], now: datetime,
     ranked = rank([d for _, d in pool], history, when)
     # Deals every channel still needs come first, so a newly added channel can't drain the slots.
     ranked.sort(key=lambda sd: (-wanted_by_asin[sd[1].get("asin")], -sd[0]))
+    if trend_slot(history, when):
+        # Every TREND_EVERY-th post goes to a product trending on Amazon, when one is eligible.
+        trending = [sd for sd in ranked if is_trending(sd[1], when)]
+        ranked = trending + [sd for sd in ranked if sd not in trending]
     for _, doc in ranked:
         deal = doc_to_deal(doc)
         if deal is None or (deal.discount_pct < 1 and not deal.trend_list):
