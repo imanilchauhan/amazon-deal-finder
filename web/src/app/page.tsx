@@ -2,11 +2,14 @@
 import Link from "next/link";
 import { CategoryNav } from "@/components/CategoryNav";
 import { DealRow } from "@/components/DealRow";
+import { LookCard } from "@/components/LookCard";
+import lk from "@/components/looks.module.css";
 import { MoodGrid } from "@/components/MoodGrid";
 import { JsonLd } from "@/components/SiteChrome";
 import { COLLECTIONS, buildCollection } from "@/data/collections";
 import type { Deal } from "@/lib/deal-model";
 import { getActiveProducts, getCollectionPicks, getDeals } from "@/lib/deals";
+import { resolveLooks } from "@/lib/looks";
 import { money } from "@/lib/format";
 import { PRICE_DISCLAIMER, SITE, SOCIALS } from "@/lib/site";
 import { AdSlot, AdsScript } from "@/components/Ads";
@@ -70,6 +73,11 @@ export default async function Home() {
     t.items = (fresh.length >= 3 ? fresh : t.items).slice(0, 3);
     t.items.forEach((d) => shownOnTiles.add(d.asin));
   }
+  // Trending on Amazon: best rank first, then most recently checked; deals and non-discounted sellers alike.
+  const trending = withoutVariants(products.filter((d) => d.trending))
+    .sort((a, b) => (a.trendRank || 99) - (b.trendRank || 99) || (b.checkedAt || "").localeCompare(a.checkedAt || ""))
+    .slice(0, 16);
+  const looks = resolveLooks(products);
   const day = now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   const instagram = SOCIALS.find((x) => x.name === "Instagram");
   const whatsapp = SOCIALS.find((x) => x.name === "WhatsApp");
@@ -183,6 +191,34 @@ export default async function Home() {
           </Link>
         )}
       </section>
+
+      {trending.length >= 4 && (
+        <DealRow
+          title={<>📈 Trending on Amazon right now</>}
+          label="Trending on Amazon right now"
+          note="What India is buying: top sellers from Amazon's Best Sellers lists, checked every few hours. Some aren't discounted."
+          href="/deals?trending=1"
+          linkLabel="See all trending"
+          deals={trending}
+        />
+      )}
+
+      {looks.length >= 2 && (
+        <section className={h.section} aria-labelledby="looks">
+          <div className={h.head}>
+            <div>
+              <h2 id="looks">Shirt + pant combos that always work</h2>
+              <p>Colour pairings stylists swear by, with a real shirt and pant on Amazon for each.</p>
+            </div>
+            <Link href="/looks">All {looks.length} looks →</Link>
+          </div>
+          <div className={lk.rail}>
+            {looks.map((l) => (
+              <LookCard key={l.slug} look={l} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className={h.section} aria-labelledby="crushes">
         <div className={h.head}>

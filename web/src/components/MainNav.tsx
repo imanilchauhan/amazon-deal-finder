@@ -8,6 +8,8 @@ import c from "./chrome.module.css";
 
 const LINKS = [
   { href: "/deals", label: "Deals" },
+  { href: "/deals?trending=1", label: "Trending" },
+  { href: "/looks", label: "Looks" },
   { href: "/collections", label: "Collections" },
   { href: "/guides", label: "Guides" },
   { href: "/contact", label: "Contact" },

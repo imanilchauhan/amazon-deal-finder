@@ -17,6 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE.url}/black-friday`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
     { url: `${SITE.url}/guides`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${SITE.url}/collections`, lastModified: now, changeFrequency: "daily", priority: 0.7 },
+    { url: `${SITE.url}/looks`, lastModified: now, changeFrequency: "daily", priority: 0.7 },
     ...COLLECTIONS.filter((col) => {
       const r = buildCollection(col, products, picks[col.slug] ?? []);
       return r.topDeals.length + r.picks.length + r.sections.length > 0; // empty collections are noindex
