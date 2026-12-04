@@ -6,10 +6,10 @@ import { useEffect, useState } from "react";
 import { onSavedChange, readSaved } from "@/lib/saved";
 import c from "./chrome.module.css";
 
-const LINKS = [
+const LINKS: { href: string; label: string; isNew?: boolean }[] = [
   { href: "/deals", label: "Deals" },
   { href: "/deals?trending=1", label: "Trending" },
-  { href: "/looks", label: "Looks" },
+  { href: "/looks", label: "Looks", isNew: true },
   { href: "/collections", label: "Collections" },
   { href: "/guides", label: "Guides" },
   { href: "/contact", label: "Contact" },
@@ -39,6 +39,7 @@ export function HeaderNav() {
       {LINKS.map((l) => (
         <Link key={l.href} href={l.href} aria-current={isCurrent(path, l.href) ? "page" : undefined}>
           {l.label}
+          {l.isNew && <span className={c.newBadge}>New</span>}
         </Link>
       ))}
       <Link href="/saved" aria-current={isCurrent(path, "/saved") ? "page" : undefined}>
