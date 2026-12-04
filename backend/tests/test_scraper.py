@@ -121,7 +121,7 @@ def test_source_urls_expand_only_for_bulk_runs():
     small = source_urls("amazon.in", 15, nov)
     assert small[0] == "https://amazon.in/deals" and len(small) == 4
     assert all(u.startswith("https://amazon.in/s?k=") for u in small[1:3])
-    assert re.match(r"https://amazon\.in/gp/(bestsellers|movers-and-shakers)/[a-z-]+$", small[3])  # one popularity list
+    assert re.match(r"https://amazon\.in/gp/bestsellers/[a-z-]+$", small[3])  # one popularity list
     assert len(source_urls("amazon.in", 15, nov.replace(month=6))) == 3  # no winter search in June
     bulk = source_urls("amazon.in", 150, nov)
     assert bulk[0] == "https://amazon.in/deals" and len(bulk) > 20

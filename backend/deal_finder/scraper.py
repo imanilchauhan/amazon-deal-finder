@@ -154,11 +154,11 @@ def trend_label(url: str) -> str | None:
 
 
 def trend_page(when: datetime) -> str:
-    """One popularity list per small run, rotating through kinds and categories every 15 minutes."""
+    """One Best Sellers list per small run, rotating through the categories every 15 minutes.
+    (Amazon.in's Movers & Shakers pages are often empty, so small runs use Best Sellers only;
+    bulk runs still read both.)"""
     turn = when.timetuple().tm_yday * 96 + when.hour * 4 + when.minute // 15
-    kind = ("bestsellers", "movers-and-shakers")[turn % 2]
-    slug = CATEGORY_SLUGS[(turn // 2) % len(CATEGORY_SLUGS)]
-    return f"/gp/{kind}/{slug}"
+    return f"/gp/bestsellers/{CATEGORY_SLUGS[turn % len(CATEGORY_SLUGS)]}"
 BULK_RUN_THRESHOLD = 30
 
 
