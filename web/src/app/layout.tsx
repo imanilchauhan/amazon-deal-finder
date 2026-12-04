@@ -80,6 +80,15 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* Google tag (GTM-WQZ97RKX, for Google Analytics 4): the owner's snippet, as given. */}
         <script async src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`} />
+        {/* Google AdSense code, in <head> as AdSense asks. Auto ads stay off in AdSense, so ads only fill
+            the labelled AdSlot spots on article-style pages. */}
+        {adsEnabled() && (
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
+            crossOrigin="anonymous"
+          />
+        )}
         <script
           dangerouslySetInnerHTML={{
             __html: "window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());",

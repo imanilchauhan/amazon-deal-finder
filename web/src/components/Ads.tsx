@@ -13,7 +13,8 @@ declare global {
 
 /** Loads AdSense on this page (Auto ads + any AdSlot). Renders nothing until AdSense is configured. */
 export function AdsScript() {
-  if (!adsEnabled()) return null;
+  // The AdSense code now sits in the root layout's <head>; kept so pages that import it still build.
+  if (adsEnabled()) return null;
   return (
     <Script
       id="adsense"
