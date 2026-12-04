@@ -139,6 +139,8 @@ SLUG_NAMES = {
     "pet-supplies": "Pet Supplies", "musical-instruments": "Musical Instruments",
     "videogames": "Video Games", "industrial": "Industrial",
 }
+# amazon.in has no Best Sellers list under these slugs (checked 4 Dec 2026: empty page).
+NO_BESTSELLER_PAGE = {"appliances", "furniture", "lawn-garden"}
 TREND_TOP = 30                 # only the top of each list counts as trending
 TREND_SHARE = 4                # at most 1 in 4 products of a run may be a trending non-deal
 
@@ -158,7 +160,8 @@ def trend_page(when: datetime) -> str:
     (Amazon.in's Movers & Shakers pages are often empty, so small runs use Best Sellers only;
     bulk runs still read both.)"""
     turn = when.timetuple().tm_yday * 96 + when.hour * 4 + when.minute // 15
-    return f"/gp/bestsellers/{CATEGORY_SLUGS[turn % len(CATEGORY_SLUGS)]}"
+    slugs = [s for s in CATEGORY_SLUGS if s not in NO_BESTSELLER_PAGE]
+    return f"/gp/bestsellers/{slugs[turn % len(slugs)]}"
 BULK_RUN_THRESHOLD = 30
 
 

@@ -229,3 +229,14 @@ def test_trending_product_is_kept_without_a_discount():
     assert d.to_dict()["trend_rank"] == 3
     plain = normalize_product({**raw, "mrp_text": "₹699"}, **kw)
     assert "trend_list" not in plain.to_dict()  # a run that didn't see the list leaves the tag alone
+
+
+def test_trend_page_skips_categories_without_a_bestseller_list():
+    from datetime import datetime, timedelta, timezone
+
+    from deal_finder.scraper import NO_BESTSELLER_PAGE, trend_page
+
+    start = datetime(2026, 12, 4, tzinfo=timezone.utc)
+    pages = {trend_page(start + timedelta(minutes=15 * i)) for i in range(200)}
+    assert not any(p.rsplit("/", 1)[1] in NO_BESTSELLER_PAGE for p in pages)
+    assert len(pages) > 15
