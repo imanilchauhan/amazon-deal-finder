@@ -2,7 +2,8 @@
 // Ads only run on pages with real original writing (guides, collections, Black Friday, home), never on
 // product pages, the admin, saved deals or thin pages: AdSense does not allow ads on pages that are
 // mostly affiliate links.
-export const ADSENSE_CLIENT = (process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? "").trim();
+// The publisher id is public (it is in every page's ad code), so it lives here as the default.
+export const ADSENSE_CLIENT = (process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "ca-pub-4462868389727379").trim();
 
 /** Optional manual ad unit ids (AdSense → Ads → By ad unit). Without them, Auto ads place the ads. */
 export const AD_SLOTS = {
