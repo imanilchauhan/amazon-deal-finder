@@ -253,7 +253,7 @@ export default async function Home() {
                   </li>
                 ))}
               </ol>
-              <Link className={lk.topMore} href="/deals?trending=1">See all trending →</Link>
+              <Link className={lk.topMore} href="/trending">See all trending →</Link>
             </article>
           )}
         </section>
@@ -264,7 +264,7 @@ export default async function Home() {
           title={<>📈 Trending on Amazon right now</>}
           label="Trending on Amazon right now"
           note="What India is buying: top sellers from Amazon's Best Sellers lists, checked every few hours. Some aren't discounted."
-          href="/deals?trending=1"
+          href="/trending"
           linkLabel="See all trending"
           deals={moreTrending}
         />
