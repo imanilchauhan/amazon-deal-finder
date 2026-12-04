@@ -24,8 +24,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from .captions import short_title
+from .models import SOCIAL_DEAL_MIN_PCT
 
-MIN_SOCIAL_DISCOUNT = 30      # % off; below this a deal doesn't look like a deal on a feed
+MIN_SOCIAL_DISCOUNT = SOCIAL_DEAL_MIN_PCT  # % off; below this a deal doesn't look like a deal on a feed
+TREND_DAYS = 3                # "trending" = seen on an Amazon Best Sellers / Movers list this recently
+TREND_EVERY = 4               # at most 1 trending non-deal in any TREND_EVERY consecutive posts
+TREND_BASE = 45               # score of a trending non-deal before boosts (deals score by discount)
 FAMILY_DAYS = 7               # no colour/size variant of the same product within a week
 BRAND_HOURS = 24              # one post per brand per day
 LOG_KEEP = 200                # entries kept in meta/post_log
@@ -82,13 +86,31 @@ def is_for_her(doc: dict) -> bool:
             and not KIDS_RX.search(doc.get("title", "")))
 
 
+def is_trending(doc: dict, when: datetime) -> bool:
+    """On an Amazon popularity list within TREND_DAYS (see scraper.trend_label)."""
+    at = doc.get("trend_at")
+    if isinstance(at, str):
+        try:
+            at = datetime.fromisoformat(at.replace("Z", "+00:00"))
+        except ValueError:
+            return False
+    return bool(doc.get("trend_list")) and isinstance(at, datetime) and when - at < timedelta(days=TREND_DAYS)
+
+
+def is_trend_only(doc: dict, when: datetime) -> bool:
+    """Trending, but without a discount big enough to post as a deal."""
+    return is_trending(doc, when) and (doc.get("discount_pct") or 0) < MIN_SOCIAL_DISCOUNT
+
+
 def theme(doc: dict, when: datetime) -> str:
     """One label for the card and caption: 'winter', 'her', 'trending' or ''."""
+    if is_trend_only(doc, when):
+        return "trending"  # not a deal, so never "WINTER DEAL" / "TODAY'S DEAL"
     if when.month in WINTER_MONTHS and is_winter_item(doc.get("title", "")):
         return "winter"
     if is_for_her(doc):
         return "her"
-    if doc.get("source") == "trending":
+    if doc.get("source") == "trending" or is_trending(doc, when):
         return "trending"
     return ""
 
@@ -101,6 +123,7 @@ class LogEntry:
     family: str
     department: str
     category: str
+    trend_only: bool = False
 
     @classmethod
     def from_doc(cls, doc: dict, at: datetime) -> "LogEntry":
@@ -108,16 +131,18 @@ class LogEntry:
         return cls(asin=doc.get("asin", ""), at=at, brand=brand.lower(),
                    family=family_key(doc.get("title", ""), brand),
                    department=str(doc.get("department") or "uncategorised"),
-                   category=str(doc.get("category") or "uncategorised"))
+                   category=str(doc.get("category") or "uncategorised"),
+                   trend_only=is_trend_only(doc, at))
 
     def to_dict(self) -> dict:
         return {"asin": self.asin, "at": self.at, "brand": self.brand, "family": self.family,
-                "department": self.department, "category": self.category}
+                "department": self.department, "category": self.category, "trend_only": self.trend_only}
 
     @classmethod
     def from_dict(cls, d: dict) -> "LogEntry":
         return cls(asin=d.get("asin", ""), at=d["at"], brand=d.get("brand", ""), family=d.get("family", ""),
-                   department=d.get("department", ""), category=d.get("category", ""))
+                   department=d.get("department", ""), category=d.get("category", ""),
+                   trend_only=bool(d.get("trend_only")))
 
 
 def log_from_docs(docs: list[dict]) -> list[LogEntry]:
@@ -140,7 +165,11 @@ def merge_logs(*logs: list[LogEntry]) -> list[LogEntry]:
 
 def blocked(doc: dict, history: list[LogEntry], when: datetime) -> str | None:
     """Why this deal can't go out in this slot, or None."""
-    if (doc.get("discount_pct") or 0) < MIN_SOCIAL_DISCOUNT:
+    if is_trend_only(doc, when):
+        recent = [e for e in history if e.at <= when][-(TREND_EVERY - 1):]
+        if any(e.trend_only for e in recent):
+            return "trending post too soon"
+    elif (doc.get("discount_pct") or 0) < MIN_SOCIAL_DISCOUNT:
         return "weak discount"
     brand = str(doc.get("brand") or "").strip().lower()
     fam = family_key(doc.get("title", ""), doc.get("brand"))
@@ -162,7 +191,13 @@ def recently_on(doc: dict, platform: str, when: datetime) -> bool:
 
 
 def score(doc: dict, history: list[LogEntry], when: datetime) -> float:
-    s = float(doc.get("discount_pct") or 0)
+    if is_trend_only(doc, when):
+        rank_ = int(doc.get("trend_rank") or 0)
+        s = TREND_BASE + (10 if 0 < rank_ <= 10 else 0)  # top-10 sellers first
+    else:
+        s = float(doc.get("discount_pct") or 0)
+        if is_trending(doc, when):
+            s += TRENDING_BOOST  # a real deal on something people are buying a lot
     title = doc.get("title", "")
     if when.month in WINTER_MONTHS and is_winter_item(title):
         s += SEASON_BOOST

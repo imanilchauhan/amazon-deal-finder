@@ -18,12 +18,14 @@ from typing import Callable
 from .captions import build_facebook_post, build_tweet, is_near_duplicate
 from .config import ConfigError, _bool, _str
 from .models import Deal, schema_errors
+from .picker import is_trending
 from .store import DealStore, StoreError, needs_post
 
 log = logging.getLogger("deal_finder.post_queue")
 
 FRESH_HOURS = 24  # never post a price older than this (Amazon prices change fast)
-DEAL_FIELDS = [f.name for f in fields(Deal) if f.name != "images"]
+OPTIONAL_FIELDS = {"images", "trend_list", "trend_rank"}
+DEAL_FIELDS = [f.name for f in fields(Deal) if f.name not in OPTIONAL_FIELDS]
 
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -63,6 +65,19 @@ def upcoming_slots(now: datetime, *, first_hour: int = 9, last_hour: int = 22,
     return out
 
 
+def candidates(store) -> list[dict]:
+    """Deals with the best discounts, plus products trending on Amazon (which may have none)."""
+    docs = store.post_candidates()
+    more = getattr(store, "trend_candidates", None)
+    if more is not None:
+        try:
+            seen = {d.get("asin") for d in docs}
+            docs += [d for d in more() if d.get("asin") not in seen]
+        except StoreError as exc:
+            log.warning("trending products not loaded: %s", exc)
+    return docs
+
+
 def doc_to_deal(doc: dict) -> Deal | None:
     try:
         payload = {k: doc[k] for k in DEAL_FIELDS}
@@ -70,6 +85,9 @@ def doc_to_deal(doc: dict) -> Deal | None:
         return None
     if isinstance(doc.get("images"), list) and doc["images"]:
         payload["images"] = doc["images"]
+    if doc.get("trend_list") and is_trending(doc, datetime.now(timezone.utc)):
+        payload["trend_list"] = str(doc["trend_list"])[:80]
+        payload["trend_rank"] = int(doc.get("trend_rank") or 0)
     if schema_errors(payload):
         return None
     return Deal(**{**payload, "images": tuple(payload.get("images") or ())})
@@ -109,8 +127,8 @@ def pick_deal(docs: list[dict], platforms: list[str], now: datetime,
     ranked.sort(key=lambda sd: (-wanted_by_asin[sd[1].get("asin")], -sd[0]))
     for _, doc in ranked:
         deal = doc_to_deal(doc)
-        if deal is None or deal.discount_pct < 1:
-            continue  # full-price collection products are never posted as deals
+        if deal is None or (deal.discount_pct < 1 and not deal.trend_list):
+            continue  # full-price collection products are never posted as deals (trending ones are)
         return deal, doc
     return None
 
@@ -157,7 +175,7 @@ def run_once(store: DealStore, posters: dict[str, object], now: datetime, dry_ru
     if not free:
         log.info("all upcoming slots already booked (%d)", len(slots))
         return out
-    docs = store.post_candidates()
+    docs = candidates(store)
     from .picker import LogEntry, log_from_docs, merge_logs, recently_on
 
     load_log = getattr(store, "post_log", None)
@@ -229,7 +247,7 @@ def run_test(store: DealStore, platform: str, poster, now: datetime, lead_minute
     """Send the next fresh deal to one channel, due in a few minutes, outside the slot plan.
     Used to check a newly connected channel without waiting for a free slot."""
     out = QueueResult()
-    picked = pick_deal(store.post_candidates(), [platform], now)
+    picked = pick_deal(candidates(store), [platform], now)
     if picked is None:
         out.skipped_slots.append("test")
         return out

@@ -92,3 +92,27 @@ def test_a_run_spreads_slots_across_products_and_skips_weak_deals():
     assert len(picked) == 3 and len(out.skipped_slots) == 1   # 4th slot: only shoe variants / weak left
     assert sum(a.startswith("B0SHOE") for a in picked) == 1
     assert {"B0KURTA001", "B0BLANKET1"} <= set(picked) and "B0WEAK0001" not in picked
+
+
+def test_trending_non_deal_is_posted_but_at_most_one_in_four():
+    from datetime import datetime, timedelta, timezone
+
+    from deal_finder.picker import LogEntry, blocked, is_trend_only, rank
+
+    now = datetime(2026, 12, 4, 10, tzinfo=timezone.utc)
+    trend = {"asin": "B0TREND001", "title": "Popular Steel Bottle", "brand": "Milton", "price": 349,
+             "discount_pct": 0, "department": "home-kitchen", "category": "dining",
+             "trend_list": "Best Sellers in Home & Kitchen", "trend_rank": 2, "trend_at": now - timedelta(hours=5)}
+    weak = {**trend, "asin": "B0WEAK0001", "brand": "Other", "title": "Plain Bottle", "trend_list": "", "trend_at": None}
+    old = {**trend, "asin": "B0OLD00001", "brand": "Old", "title": "Old Bottle", "trend_at": now - timedelta(days=4)}
+    assert is_trend_only(trend, now)
+    assert blocked(weak, [], now) == "weak discount"
+    assert blocked(old, [], now) == "weak discount"  # trend tag expired
+    assert blocked(trend, [], now) is None
+    last = LogEntry(asin="B0X", at=now - timedelta(hours=2), brand="x", family="x|y", department="fashion",
+                    category="clothing", trend_only=True)
+    assert blocked(trend, [last], now) == "trending post too soon"
+    deals = [LogEntry(asin=f"B0D{i}", at=now - timedelta(hours=i + 1), brand=f"b{i}", family=f"f{i}",
+                      department="fashion", category="clothing") for i in range(3)]
+    assert blocked(trend, [last.__class__(**{**last.__dict__, "at": now - timedelta(hours=9)})] + deals[::-1], now) is None
+    assert [d["asin"] for _, d in rank([trend, weak], [], now)] == ["B0TREND001"]

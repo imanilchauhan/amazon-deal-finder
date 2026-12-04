@@ -15,6 +15,11 @@ ASIN_RE = re.compile(r"^[A-Z0-9]{10}$")
 ASIN_IN_URL_RE = re.compile(r"/(?:dp|gp/product|gp/aw/d)/([A-Z0-9]{10})(?:[/?#]|$)")
 TAG_RE = re.compile(r"^[A-Za-z0-9_-]{3,64}$")
 
+# Below this discount a product is not presented as a deal (trending products can be).
+DEAL_MIN_PCT = 20
+# Social posts: below this a discount doesn't look like a deal on a feed.
+SOCIAL_DEAL_MIN_PCT = 30
+
 DEAL_SCHEMA: dict = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Deal",
@@ -43,6 +48,9 @@ DEAL_SCHEMA: dict = {
         },
         "marketplace": {"type": "string", "enum": ["in", "com"]},
         "scraped_at": {"type": "string", "format": "date-time"},
+        # Seen on an Amazon Best Sellers / Movers & Shakers list: which one, and its rank there.
+        "trend_list": {"type": "string", "maxLength": 80},
+        "trend_rank": {"type": "integer", "minimum": 0, "maximum": 1000},
     },
 }
 
@@ -66,6 +74,8 @@ class Deal:
     marketplace: str
     scraped_at: str
     images: tuple[str, ...] = ()
+    trend_list: str = ""   # e.g. "Best Sellers in Kitchen" when found on an Amazon popularity list
+    trend_rank: int = 0    # its position on that list (1 = top)
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -74,7 +84,33 @@ class Deal:
             d["images"] = list(self.images)
         else:
             d.pop("images")
+        # Only write the trend when this run saw the product on a list, so a later run that
+        # reached it another way keeps the tag (it expires by trend_at, see store.py).
+        if not self.trend_list:
+            d.pop("trend_list")
+            d.pop("trend_rank")
         return d
+
+    @property
+    def trend_only(self) -> bool:
+        """On an Amazon popularity list, without a discount worth headlining: post it as
+        "trending", never as "% off"."""
+        return bool(self.trend_list) and self.discount_pct < SOCIAL_DEAL_MIN_PCT
+
+    def trend_line(self, short: bool = False) -> str:
+        """'#3 in Amazon's Best Sellers in Home & Kitchen when we checked' ('#3 in Best Sellers in
+        Home & Kitchen' when short), or '' when not trending. Ranks move hourly, hence the hedge."""
+        if not self.trend_list:
+            return ""
+        if short:
+            return f"#{self.trend_rank} in {self.trend_list}" if self.trend_rank else self.trend_list
+        where = f"Amazon's {self.trend_list}"
+        return f"#{self.trend_rank} in {where} when we checked" if self.trend_rank else f"In {where} when we checked"
+
+    @property
+    def is_deal(self) -> bool:
+        """A real price drop worth calling a deal (the site's minimum)."""
+        return self.discount_pct >= DEAL_MIN_PCT
 
     @property
     def savings(self) -> float:

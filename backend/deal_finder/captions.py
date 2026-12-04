@@ -104,8 +104,12 @@ def build_tweet(deal: Deal) -> str:
     )
     tags = "#Ad #Deals"
     title = short_title(deal.title)
+    if deal.trend_only:
+        price_line = f"📈 {deal.trend_line()} · {money(deal.price, deal.currency)}"
+        tags = "#Ad #Trending"
     while True:
-        text = f"🔥 {deal.discount_pct}% OFF: {title}\n{price_line}\n{deal.url}\n{tags}"
+        head = f"🔥 Trending on Amazon: {title}" if deal.trend_only else f"🔥 {deal.discount_pct}% OFF: {title}"
+        text = f"{head}\n{price_line}\n{deal.url}\n{tags}"
         if x_weighted_length(text, [deal.url]) <= X_MAX_WEIGHT:
             return text
         if len(title) <= 10:
@@ -116,12 +120,14 @@ def build_tweet(deal: Deal) -> str:
 def build_meta_caption(deal: Deal, keyword: str, *, platform: str) -> str:
     """Caption for FB/IG: no link, asks people to comment the keyword to get it by DM."""
     lines = [
-        f"🔥 {deal.discount_pct}% OFF — {_truncate(deal.title, 140)}",
+        f"📈 Trending on Amazon — {_truncate(deal.title, 140)}" if deal.trend_only
+        else f"🔥 {deal.discount_pct}% OFF — {_truncate(deal.title, 140)}",
         "",
-        f"💰 Now {money(deal.price, deal.currency)} (MRP {money(deal.original_price, deal.currency)})"
+        _price_line(deal) if deal.trend_only
+        else f"💰 Now {money(deal.price, deal.currency)} (MRP {money(deal.original_price, deal.currency)})"
         if deal.currency == "INR"
         else f"💰 Now {money(deal.price, deal.currency)} (was {money(deal.original_price, deal.currency)})",
-        f"✅ You save {money(deal.savings, deal.currency)}",
+        "" if deal.trend_only else f"✅ You save {money(deal.savings, deal.currency)}",
         "",
         f"👇 Comment \"{keyword}\" and we'll DM you the link!",
         "⏳ Prices change fast — grab it before it's gone.",
@@ -160,12 +166,21 @@ def _theme(name: str) -> dict:
 
 
 def _headline(deal: Deal, theme: str) -> str:
+    if deal.trend_only:
+        t = _theme("trending")
+        return f"{t['emoji']} {t['hook']}" + (f" · {deal.discount_pct}% OFF" if deal.discount_pct else "")
     t = _theme(theme)
     return f"{t['emoji']} {t['hook']} · {deal.discount_pct}% OFF"
 
 
 def _price_line(deal: Deal) -> str:
     mrp = "MRP" if deal.currency == "INR" else "was"
+    if deal.trend_only:
+        # Not a deal: the price, and the list it is on. No "you save".
+        line = f"💰 {money(deal.price, deal.currency)}"
+        if deal.discount_pct:
+            line += f" ({mrp} {money(deal.original_price, deal.currency)})"
+        return f"{line}\n📈 {deal.trend_line()}"
     return (f"💰 {money(deal.price, deal.currency)} ({mrp} {money(deal.original_price, deal.currency)})"
             f" · you save {money(deal.savings, deal.currency)}")
 

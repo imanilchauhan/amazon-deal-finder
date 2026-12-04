@@ -126,6 +126,39 @@ CATEGORY_SLUGS = [
 ]
 # Amazon list pages per category; new releases add products the best-seller lists don't show yet.
 LIST_KINDS = ("movers-and-shakers", "bestsellers", "new-releases")
+# Lists that mean "people are buying this a lot": products found there are tagged as trending
+# and kept even without a discount (new releases are new, not proven sellers).
+TREND_KINDS = {"bestsellers": "Best Sellers", "movers-and-shakers": "Movers & Shakers"}
+SLUG_NAMES = {
+    "beauty": "Beauty", "hpc": "Health & Personal Care", "apparel": "Clothing", "shoes": "Shoes",
+    "kitchen": "Home & Kitchen", "home-improvement": "Home Improvement", "electronics": "Electronics",
+    "jewelry": "Jewellery", "grocery": "Grocery", "appliances": "Appliances", "watches": "Watches",
+    "luggage": "Bags & Luggage", "toys": "Toys & Games", "sports": "Sports & Fitness", "baby": "Baby",
+    "office": "Office Products", "computers": "Computers", "furniture": "Furniture",
+    "lawn-garden": "Garden", "books": "Books", "automotive": "Car & Motorbike",
+    "pet-supplies": "Pet Supplies", "musical-instruments": "Musical Instruments",
+    "videogames": "Video Games", "industrial": "Industrial",
+}
+TREND_TOP = 30                 # only the top of each list counts as trending
+TREND_SHARE = 4                # at most 1 in 4 products of a run may be a trending non-deal
+
+
+def trend_label(url: str) -> str | None:
+    """'Best Sellers in Home & Kitchen' for an Amazon list page URL, else None."""
+    m = re.search(r"/gp/(bestsellers|movers-and-shakers)(?:/([a-z-]+))?", url)
+    if not m:
+        return None
+    kind = TREND_KINDS[m.group(1)]
+    name = SLUG_NAMES.get(m.group(2) or "", "")
+    return f"{kind} in {name}" if name else kind
+
+
+def trend_page(when: datetime) -> str:
+    """One popularity list per small run, rotating through kinds and categories every 15 minutes."""
+    turn = when.timetuple().tm_yday * 96 + when.hour * 4 + when.minute // 15
+    kind = ("bestsellers", "movers-and-shakers")[turn % 2]
+    slug = CATEGORY_SLUGS[(turn // 2) % len(CATEGORY_SLUGS)]
+    return f"/gp/{kind}/{slug}"
 BULK_RUN_THRESHOLD = 30
 
 
@@ -176,11 +209,14 @@ def search_url(domain: str, query: str) -> str:
 
 
 def source_urls(domain: str, max_products: int, when: datetime | None = None) -> list[str]:
+    when = when or datetime.now(timezone.utc)
     urls = [f"https://{domain}/deals"]
-    urls += [search_url(domain, q) for q in focus_searches(when or datetime.now(timezone.utc))]
+    urls += [search_url(domain, q) for q in focus_searches(when)]
     if max_products > BULK_RUN_THRESHOLD:
         for kind in LIST_KINDS:
             urls += [f"https://{domain}/gp/{kind}/{slug}" for slug in CATEGORY_SLUGS]
+    else:
+        urls.append(f"https://{domain}{trend_page(when)}")  # small runs: one popularity list
     return urls
 
 
@@ -239,8 +275,13 @@ def normalize_product(
     tag: str,
     min_discount_pct: int,
     now: datetime | None = None,
+    trend: tuple[str, int] | None = None,
 ) -> Deal | None:
-    """Turn raw DOM text into a validated Deal, or None if it is not a qualifying deal."""
+    """Turn raw DOM text into a validated Deal, or None if it is not a qualifying deal.
+    `trend` (list label, rank): the product is on an Amazon popularity list, so it is kept
+    even without a discount and tagged as trending."""
+    if trend:
+        min_discount_pct = 0
     title = clean_title(raw.get("title") or "")
     price = parse_price(raw.get("price_text"))
     original = parse_price(raw.get("mrp_text"))
@@ -280,6 +321,7 @@ def normalize_product(
         "url": affiliate_url(asin, tag, domain),
         "marketplace": marketplace,
         "scraped_at": (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat(),
+        **({"trend_list": trend[0][:80], "trend_rank": min(int(trend[1]), 1000)} if trend else {}),
     }
     try:
         return validate_deal(payload)
@@ -342,6 +384,7 @@ def scrape_deals(
             # from a fresh session is what trips Amazon's robot check.
             sources = [f"https://{domain}/deals", f"https://{domain}/gp/bestsellers"] if explicit else source_urls(domain, max_products)
             per_source: list[list[str]] = []
+            trends: dict[str, tuple[str, int]] = {}  # ASIN -> (list label, best rank)
             for url in sources:
                 try:
                     page.goto(url, wait_until="domcontentloaded")
@@ -356,7 +399,13 @@ def scrape_deals(
                 for _ in range(max(4, min(max_products // 6, 25)) if url.endswith("/deals") else 3):
                     page.mouse.wheel(0, 2500)
                     page.wait_for_timeout(1200)
-                per_source.append(collect_asins(page.evaluate(COLLECT_LINKS_JS), 1000))
+                found = collect_asins(page.evaluate(COLLECT_LINKS_JS), 1000)
+                label = trend_label(url)
+                if label:
+                    for rank_, a in enumerate(found[:TREND_TOP], start=1):
+                        if a not in trends or rank_ < trends[a][1]:
+                            trends[a] = (label, rank_)
+                per_source.append(found)
                 if not url.endswith("/deals"):
                     _polite_pause()
             full_price = [a for a in (full_price_asins or []) if a not in explicit]
@@ -365,6 +414,9 @@ def scrape_deals(
             queue = pinned + discovered
             log.info("collected %d candidate ASINs (%d pinned)", len(queue), len(pinned))
             limit = len(explicit) if explicit else max_products + len(pinned)
+            trend_cap = max(2, max_products // TREND_SHARE)
+            trend_only = 0
+            log.info("%d trending candidates from popularity lists", len(trends))
 
             for asin in queue:
                 if len(deals) >= limit:
@@ -391,7 +443,14 @@ def scrape_deals(
                     currency=currency,
                     tag=tag,
                     min_discount_pct=0 if asin in full_price else (1 if asin in pinned else min_discount_pct),
+                    trend=trends.get(asin),
                 )
+                if deal and deal.trend_list and deal.discount_pct < min_discount_pct and asin not in pinned:
+                    # Trending but not a deal: keep only a share of the run so deals stay the main feed.
+                    if trend_only >= trend_cap:
+                        log.info("skip %s: trending, no deal, the run's trending share is full", asin)
+                        continue
+                    trend_only += 1
                 if deal:
                     deals.append(deal)
         except CaptchaEncountered as exc:

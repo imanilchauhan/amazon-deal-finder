@@ -78,6 +78,8 @@ def needs_post(doc: dict, platform: str, now: datetime) -> bool:
 # products follow the same rule as everything else. Trending products are refreshed each run.
 MANUAL_MAX_AGE_HOURS = 24
 CURATED_SOURCES = {"manual", "trending", "collection"}
+# A product stays "trending" this long after it was last seen on an Amazon popularity list.
+TREND_DAYS = 3
 
 
 class DealStore:
@@ -104,6 +106,8 @@ class DealStore:
             snap = snaps.get(deal.asin)
             fields = deal.to_dict()
             cats = classify(deal.title)
+            if deal.trend_list:
+                fields["trend_at"] = now  # on a popularity list this run; the tag lasts TREND_DAYS
             if snap is None or not snap.exists:
                 doc = {
                     **fields,
@@ -299,6 +303,28 @@ class DealStore:
             return [{**(snap.to_dict() or {}), "asin": snap.id} for snap in query.stream()]
         except Exception as exc:  # noqa: BLE001
             raise StoreError(f"Firestore read failed: {exc}") from exc
+
+    def trend_candidates(self, limit: int = 40) -> list[dict]:
+        """Active products seen on an Amazon popularity list in the last TREND_DAYS, newest first.
+        A single-field range query (no composite index); post_candidates only reaches products
+        with big discounts, so trending ones without a deal come from here."""
+        cutoff = self._now() - timedelta(days=TREND_DAYS)
+        try:
+            from google.cloud.firestore_v1 import Query
+            desc = Query.DESCENDING
+        except ImportError:  # unit tests
+            desc = "DESCENDING"
+        query = (
+            self._db.collection("deals")
+            .where(filter=_field_filter("trend_at", ">=", cutoff))
+            .order_by("trend_at", direction=desc)
+            .limit(limit)
+        )
+        try:
+            docs = [{**(snap.to_dict() or {}), "asin": snap.id} for snap in query.stream()]
+        except Exception as exc:  # noqa: BLE001
+            raise StoreError(f"Firestore read failed: {exc}") from exc
+        return [d for d in docs if d.get("active")]
 
     # ---- posting state -----------------------------------------------------
     def mark_posted(self, deal: Deal, platform: str, post_id: str) -> None:

@@ -76,7 +76,7 @@ def render_card(deal: Deal, product: Image.Image, size: tuple[int, int], keyword
     img.paste(inner, ((w - inner.width) // 2, panel_top + (panel_h - inner.height) // 2))
 
     # discount badge
-    badge = f"-{deal.discount_pct}%"
+    badge = "TRENDING" if deal.trend_only else f"-{deal.discount_pct}%"
     bf = _font(64, True)
     bw = d.textlength(badge, font=bf) + 60
     d.rounded_rectangle([w - pad - bw, panel_top - 30, w - pad, panel_top + 70], radius=28, fill=BADGE)
@@ -99,13 +99,15 @@ def render_card(deal: Deal, product: Image.Image, size: tuple[int, int], keyword
     d.text((pad, y), price, font=pf, fill=ACCENT)
     px = pad + d.textlength(price, font=pf) + 30
     of = _font(44)
-    old = money(deal.original_price, deal.currency)
-    oy = y + 40
-    d.text((px, oy), old, font=of, fill=(156, 163, 175))
-    ow = d.textlength(old, font=of)
-    d.line([px, oy + 26, px + ow, oy + 26], fill=(156, 163, 175), width=4)
+    if deal.discount_pct:
+        old = money(deal.original_price, deal.currency)
+        oy = y + 40
+        d.text((px, oy), old, font=of, fill=(156, 163, 175))
+        ow = d.textlength(old, font=of)
+        d.line([px, oy + 26, px + ow, oy + 26], fill=(156, 163, 175), width=4)
     y += 120
-    d.text((pad, y), f"You save {money(deal.savings, deal.currency)}", font=_font(40), fill=(134, 239, 172))
+    line = deal.trend_line(short=True) if deal.trend_only else f"You save {money(deal.savings, deal.currency)}"
+    d.text((pad, y), line, font=_font(40), fill=(134, 239, 172))
     d.text((pad, y + 60), "#ad · Prices may change", font=_font(28), fill=MUTED)
 
     # call to action

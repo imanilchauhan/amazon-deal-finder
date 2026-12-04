@@ -119,9 +119,10 @@ def test_source_urls_expand_only_for_bulk_runs():
 
     nov = datetime(2026, 11, 22, 14, 0, tzinfo=timezone.utc)
     small = source_urls("amazon.in", 15, nov)
-    assert small[0] == "https://amazon.in/deals" and len(small) == 3
-    assert all(u.startswith("https://amazon.in/s?k=") for u in small[1:])
-    assert len(source_urls("amazon.in", 15, nov.replace(month=6))) == 2  # no winter search in June
+    assert small[0] == "https://amazon.in/deals" and len(small) == 4
+    assert all(u.startswith("https://amazon.in/s?k=") for u in small[1:3])
+    assert re.match(r"https://amazon\.in/gp/(bestsellers|movers-and-shakers)/[a-z-]+$", small[3])  # one popularity list
+    assert len(source_urls("amazon.in", 15, nov.replace(month=6))) == 3  # no winter search in June
     bulk = source_urls("amazon.in", 150, nov)
     assert bulk[0] == "https://amazon.in/deals" and len(bulk) > 20
     assert "https://amazon.in/gp/bestsellers/kitchen" in bulk
@@ -203,3 +204,28 @@ def test_gallery_images_drops_amazon_measurement_path():
         "https://m.media-amazon.com/images/W/BW_MEDIAX_AVIF_MEASUREMENT_1306696-T4/images/I/81W+YLXXUJL._SL1500_.jpg",
     ]
     assert gallery_images(raw, main) == [main, "https://m.media-amazon.com/images/I/81W+YLXXUJL._SL1500_.jpg"]
+
+
+def test_trend_label_names_the_list():
+    from deal_finder.scraper import trend_label
+
+    assert trend_label("https://amazon.in/gp/bestsellers/kitchen") == "Best Sellers in Home & Kitchen"
+    assert trend_label("https://amazon.in/gp/movers-and-shakers/shoes") == "Movers & Shakers in Shoes"
+    assert trend_label("https://amazon.in/gp/new-releases/shoes") is None
+    assert trend_label("https://amazon.in/deals") is None
+
+
+def test_trending_product_is_kept_without_a_discount():
+    from deal_finder.scraper import normalize_product
+
+    raw = {"title": "Popular Steel Water Bottle 1L", "price_text": "₹349", "mrp_text": None,
+           "image": "https://m.media-amazon.com/images/I/abc.jpg"}
+    kw = dict(asin="B0TREND001", marketplace="in", domain="www.amazon.in", currency="INR", tag="cartcrush004-21",
+              min_discount_pct=20)
+    assert normalize_product(raw, **kw) is None  # no discount, not trending: skipped
+    d = normalize_product(raw, **kw, trend=("Best Sellers in Home & Kitchen", 3))
+    assert d is not None and d.discount_pct == 0 and d.original_price == d.price
+    assert d.trend_list == "Best Sellers in Home & Kitchen" and d.trend_rank == 3
+    assert d.to_dict()["trend_rank"] == 3
+    plain = normalize_product({**raw, "mrp_text": "₹699"}, **kw)
+    assert "trend_list" not in plain.to_dict()  # a run that didn't see the list leaves the tag alone

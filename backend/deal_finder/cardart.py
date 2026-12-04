@@ -25,6 +25,8 @@ LINE = "#e7e2de"
 BRAND = "#e5484d"
 GOOD = "#137a3e"
 GOOD_SOFT = "#e7f4ec"
+TREND = "#D97706"       # trending badge/chip (amber, as the trending pill)
+TREND_SOFT = "#FEF3C7"
 FOOT_MUTED = "#a3a9b6"
 
 WEIGHTS = {500: "Inter-Medium.ttf", 600: "Inter-SemiBold.ttf", 700: "Inter-Bold.ttf",
@@ -101,9 +103,16 @@ def render_card(deal: Deal, product: Image.Image, brand: str = "", label: str = 
     k = 3  # draw large, rotate, then scale down for smooth edges
     badge = Image.new("RGBA", (260 * k, 260 * k), (0, 0, 0, 0))
     bd = ImageDraw.Draw(badge)
-    bd.ellipse((12 * k, 12 * k, 248 * k, 248 * k), fill=hot)
-    bd.text((130 * k, 116 * k), f"{deal.discount_pct}%", font=font(900, 92 * k), fill="#ffffff", anchor="mm")
-    bd.text((130 * k, 182 * k), "OFF", font=font(800, 34 * k), fill="#ffffff", anchor="mm")
+    if deal.trend_only:
+        # Not a deal: a "#3 TRENDING" badge instead of "% OFF" (amber, like the trending pill).
+        bd.ellipse((12 * k, 12 * k, 248 * k, 248 * k), fill=TREND)
+        top = f"#{deal.trend_rank}" if deal.trend_rank else "HOT"
+        bd.text((130 * k, 116 * k), top, font=font(900, (92 if len(top) <= 3 else 72) * k), fill="#ffffff", anchor="mm")
+        bd.text((130 * k, 182 * k), "TRENDING", font=font(800, 28 * k), fill="#ffffff", anchor="mm")
+    else:
+        bd.ellipse((12 * k, 12 * k, 248 * k, 248 * k), fill=hot)
+        bd.text((130 * k, 116 * k), f"{deal.discount_pct}%", font=font(900, 92 * k), fill="#ffffff", anchor="mm")
+        bd.text((130 * k, 182 * k), "OFF", font=font(800, 34 * k), fill="#ffffff", anchor="mm")
     badge = badge.rotate(8, resample=Image.BICUBIC).resize((260, 260), Image.LANCZOS)  # PIL turns counter-clockwise
     img.paste(badge, (W - 158 - 130, 294 - 130), badge)
 
@@ -126,16 +135,26 @@ def render_card(deal: Deal, product: Image.Image, brand: str = "", label: str = 
     prf = font(900, 120)
     d.text((64, 1150), price, font=prf, fill=INK, anchor="ls")
     px = 64 + d.textlength(price, font=prf) + 28
-    mrp = f"MRP {money(deal.original_price, cur)}"
-    mf = font(500, 38)
-    d.text((px, 1150), mrp, font=mf, fill=MUTED, anchor="ls")
-    d.rectangle((px, 1137, px + d.textlength(mrp, font=mf), 1139), fill=MUTED)
+    if deal.discount_pct:
+        mrp = f"MRP {money(deal.original_price, cur)}"
+        mf = font(500, 38)
+        d.text((px, 1150), mrp, font=mf, fill=MUTED, anchor="ls")
+        d.rectangle((px, 1137, px + d.textlength(mrp, font=mf), 1139), fill=MUTED)
 
-    save = f"Save {money(deal.savings, cur)}"
-    sf = font(800, 30)
-    sw = d.textlength(save, font=sf) + 44
-    d.rounded_rectangle((W - 64 - sw, 1094, W - 64, 1156), radius=16, fill=GOOD_SOFT)
-    d.text((W - 64 - sw + 22, 1136), save, font=sf, fill=GOOD, anchor="ls")
+    if deal.trend_only:
+        chip = deal.trend_list.replace(" in ", " · ", 1)
+        sf = font(800, 28)
+        while d.textlength(chip, font=sf) + 44 > W - 128 - (px - 64) and len(chip) > 12:
+            chip = chip.rstrip("…")[:-1].rstrip() + "…"
+        sw = d.textlength(chip, font=sf) + 44
+        d.rounded_rectangle((W - 64 - sw, 1094, W - 64, 1156), radius=16, fill=TREND_SOFT)
+        d.text((W - 64 - sw + 22, 1136), chip, font=sf, fill=TREND, anchor="ls")
+    else:
+        save = f"Save {money(deal.savings, cur)}"
+        sf = font(800, 30)
+        sw = d.textlength(save, font=sf) + 44
+        d.rounded_rectangle((W - 64 - sw, 1094, W - 64, 1156), radius=16, fill=GOOD_SOFT)
+        d.text((W - 64 - sw + 22, 1136), save, font=sf, fill=GOOD, anchor="ls")
 
     # footer
     d.rectangle((0, H - 150, W, H), fill=INK)

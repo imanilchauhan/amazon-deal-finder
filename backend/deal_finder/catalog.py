@@ -28,7 +28,8 @@ FULL_SYNC_HOURS = 24
 FIELDS = (
     "title", "price", "original_price", "discount_pct", "currency", "image_url", "images", "url",
     "active", "updated_at", "scraped_at", "first_seen_at", "department", "category", "brand",
-    "gender", "source", "x_status", "collection_pick", "last_drop_at",
+    "gender", "source", "x_status", "collection_pick", "last_drop_at", "trend_list", "trend_rank",
+    "trend_at",
 )
 
 

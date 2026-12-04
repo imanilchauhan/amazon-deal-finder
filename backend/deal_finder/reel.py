@@ -233,7 +233,12 @@ class _Scene:
             img.alpha_composite(layer, (0, 1040 + round((1 - ti) * 40)))
 
         # MRP appears and is struck through; then the price counts down to the deal price
-        if t >= 2.3 and vis > 0:
+        if t >= 2.3 and vis > 0 and d.trend_only:
+            # Not a deal: name the Amazon list instead of a struck-out MRP.
+            m = _ease_out(_span(t, 2.3, 0.4)) * vis
+            col = tuple(round(PAPER[i] + (_hex(MUTED)[i] - PAPER[i]) * m) for i in range(3))
+            draw.text((90, 1330), d.trend_line(short=True), font=font(600, 40), fill=col, anchor="ls")
+        elif t >= 2.3 and vis > 0:
             m = _ease_out(_span(t, 2.3, 0.4)) * vis
             mrp = f"MRP {money(d.original_price, cur)}"
             col = tuple(round(PAPER[i] + (_hex(MUTED)[i] - PAPER[i]) * m) for i in range(3))
@@ -244,7 +249,7 @@ class _Scene:
                 draw.rectangle((90, 1312, 90 + w, 1317), fill=col)
         if t >= 2.7 and vis > 0:
             pr = _span(t, 2.7, 1.2)
-            shown = round(d.original_price - (d.original_price - d.price) * _ease_out(pr))
+            shown = d.price if d.trend_only else round(d.original_price - (d.original_price - d.price) * _ease_out(pr))
             base = _hex(self.style["accent"]) if pr >= 1 else _hex(INK)
             col = tuple(round(PAPER[i] + (base[i] - PAPER[i]) * vis) for i in range(3))
             draw.text((82, 1480 + round((1 - vis) * 40)), money(shown, cur), font=font(900, 160), fill=col, anchor="ls")
@@ -252,13 +257,13 @@ class _Scene:
         # "you save" pill
         sv = _ease_back(_span(t, 3.8, 0.5)) * vis
         if sv > 0.02:
-            save = f"You save {money(d.savings, cur)}"
+            save = "Trending on Amazon" if d.trend_only else f"You save {money(d.savings, cur)}"
             f = font(800, 40)
             sw = round(draw.textlength(save, font=f)) + 60
             pill = Image.new("RGBA", (sw, 80), (0, 0, 0, 0))
             pd = ImageDraw.Draw(pill)
-            pd.rounded_rectangle((0, 0, sw - 1, 79), 22, fill=GOOD_SOFT)
-            pd.text((30, 41), save, font=f, fill=GOOD, anchor="lm")
+            pd.rounded_rectangle((0, 0, sw - 1, 79), 22, fill="#FEF3C7" if d.trend_only else GOOD_SOFT)
+            pd.text((30, 41), save, font=f, fill="#B45309" if d.trend_only else GOOD, anchor="lm")
             ps = (max(1, round(sw * sv)), max(1, round(80 * sv)))
             pill = pill.resize(ps, Image.BILINEAR)
             img.alpha_composite(pill, (90 + sw // 2 - ps[0] // 2, 1560 - ps[1] // 2))
@@ -292,8 +297,13 @@ class _Scene:
             badge = Image.new("RGBA", (size, size), (0, 0, 0, 0))
             bd = ImageDraw.Draw(badge)
             bd.ellipse((20, 20, 320, 320), fill=self.style["accent"])
-            bd.text((170, 188), f"{d.discount_pct}%", font=font(900, 112), fill="#ffffff", anchor="ms")
-            bd.text((170, 250), "OFF", font=font(800, 40), fill="#ffffff", anchor="ms")
+            if d.trend_only:
+                top = f"#{d.trend_rank}" if d.trend_rank else "HOT"
+                bd.text((170, 188), top, font=font(900, 112 if len(top) <= 3 else 88), fill="#ffffff", anchor="ms")
+                bd.text((170, 250), "TRENDING", font=font(800, 34), fill="#ffffff", anchor="ms")
+            else:
+                bd.text((170, 188), f"{d.discount_pct}%", font=font(900, 112), fill="#ffffff", anchor="ms")
+                bd.text((170, 250), "OFF", font=font(800, 40), fill="#ffffff", anchor="ms")
             badge = badge.rotate(10 - 4 * math.sin(t * 3), resample=Image.BICUBIC)
             bs = max(1, round(size * b * (1 - 0.25 * e)))
             badge = badge.resize((bs, bs), Image.BILINEAR)
@@ -301,7 +311,8 @@ class _Scene:
 
         # act 2: a price chip under the big photo
         if e > 0.15:
-            chip = f"{money(d.price, cur)}  ·  {d.discount_pct}% OFF  ·  link in bio"
+            chip = (f"{money(d.price, cur)}  ·  TRENDING  ·  link in bio" if d.trend_only
+                    else f"{money(d.price, cur)}  ·  {d.discount_pct}% OFF  ·  link in bio")
             f = font(800, 44)
             cw2 = round(draw.textlength(chip, font=f)) + 80
             layer = Image.new("RGBA", (cw2, 96), (0, 0, 0, 0))
