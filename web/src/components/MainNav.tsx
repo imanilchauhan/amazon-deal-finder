@@ -8,7 +8,7 @@ import c from "./chrome.module.css";
 
 const LINKS: { href: string; label: string; isNew?: boolean }[] = [
   { href: "/deals", label: "Deals" },
-  { href: "/deals?trending=1", label: "Trending" },
+  { href: "/deals?trending=1", label: "Trending", isNew: true },
   { href: "/looks", label: "Looks", isNew: true },
   { href: "/collections", label: "Collections" },
   { href: "/guides", label: "Guides" },
