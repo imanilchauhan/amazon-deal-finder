@@ -21,7 +21,7 @@ class DealCard extends ConsumerWidget {
     final now = ref.watch(nowProvider)();
     final saved = ref.watch(savedProvider).contains(deal.asin);
     final fresh = deal.priceFresh(now);
-    final tag = dealTag(deal, now);
+    final tag = deal.trending(now) ? 'Trending' : dealTag(deal, now);
     final t = Theme.of(context).textTheme;
 
     final card = Card(
@@ -38,7 +38,9 @@ class DealCard extends ConsumerWidget {
                 child: Stack(
                   children: [
                     Positioned.fill(child: ProductImage(deal.imageUrl, radius: 17)),
-                    if (fresh && deal.discountPct > 0)
+                    if (fresh && deal.trendOnly(now))
+                      const Positioned(left: 8, top: 8, child: TrendBadge())
+                    else if (fresh && deal.discountPct > 0)
                       Positioned(left: 8, top: 8, child: DiscountBadge(deal.discountPct)),
                     Positioned(
                       right: 6,

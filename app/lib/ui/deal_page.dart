@@ -75,7 +75,9 @@ class _DealPageState extends ConsumerState<DealPage> {
                       onPageChanged: (i) => setState(() => _photo = i),
                       itemBuilder: (_, i) => ProductImage(photos[i], radius: 23, padding: 18),
                     ),
-                    if (fresh && d.discountPct > 0)
+                    if (fresh && d.trendOnly(DateTime.now()))
+                      const Positioned(left: 12, top: 12, child: TrendBadge(big: true))
+                    else if (fresh && d.discountPct > 0)
                       Positioned(left: 12, top: 12, child: DiscountBadge(d.discountPct, big: true)),
                     if (photos.length > 1)
                       Positioned(
@@ -126,7 +128,12 @@ class _DealPageState extends ConsumerState<DealPage> {
                     )
                   else ...[
                     PriceLine(price: d.price, mrp: d.originalPrice, currency: d.currency, fresh: fresh, big: true),
-                    if (fresh && d.savings > 0) ...[
+                    if (fresh && d.trending(DateTime.now())) ...[
+                      const SizedBox(height: 8),
+                      Text('📈 ${d.trendText} when we checked',
+                          style: const TextStyle(color: Color(0xFFB45309), fontWeight: FontWeight.w700)),
+                    ],
+                    if (fresh && d.savings > 0 && !d.trendOnly(DateTime.now())) ...[
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

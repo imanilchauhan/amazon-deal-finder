@@ -65,6 +65,26 @@ class DiscountBadge extends StatelessWidget {
   }
 }
 
+/// "Trending" pill shown instead of the discount when a popular product isn't a deal.
+class TrendBadge extends StatelessWidget {
+  const TrendBadge({super.key, this.big = false});
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: big ? 12 : 8, vertical: big ? 6 : 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFD97706),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
+      ),
+      child: Text('📈 Trending',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: big ? 15 : 11.5)),
+    );
+  }
+}
+
 /// Price, struck MRP and saving (or the reason a price can't be shown).
 class PriceLine extends StatelessWidget {
   const PriceLine({super.key, required this.price, required this.mrp, required this.currency,

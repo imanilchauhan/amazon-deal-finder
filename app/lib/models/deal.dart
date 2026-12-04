@@ -21,6 +21,9 @@ class Deal {
     this.brand = '',
     this.gender = '',
     this.source = 'scraper',
+    this.trendList = '',
+    this.trendRank = 0,
+    this.trendAt,
   });
 
   final String asin;
@@ -40,6 +43,25 @@ class Deal {
   final String brand;
   final String gender;
   final String source;
+
+  /// Amazon popularity list it was seen on ("Best Sellers in Home & Kitchen"), its rank, and when.
+  final String trendList;
+  final int trendRank;
+  final DateTime? trendAt;
+
+  /// A product stays "trending" this long after it was last seen on an Amazon popularity list.
+  static const trendFor = Duration(days: 3);
+
+  /// Below this discount a product is not presented as a deal (backend models.DEAL_MIN_PCT).
+  static const dealMinPct = 20;
+
+  bool trending(DateTime now) => trendList.isNotEmpty && trendAt != null && now.difference(trendAt!) < trendFor;
+
+  /// Trending, but without a discount big enough to call it a deal: shown as "Trending", not "% off".
+  bool trendOnly(DateTime now) => trending(now) && discountPct < dealMinPct;
+
+  /// "#3 in Best Sellers in Home & Kitchen".
+  String get trendText => trendList.isEmpty ? '' : (trendRank > 0 ? '#$trendRank in $trendList' : trendList);
 
   double get savings => originalPrice - price;
   String get shortTitle => fmt.shortTitle(title);
@@ -86,6 +108,9 @@ class Deal {
       brand: _str(m['brand']),
       gender: _str(m['gender']),
       source: _str(m['source'], 'scraper'),
+      trendList: _str(m['trend_list']),
+      trendRank: (m['trend_rank'] as num?)?.toInt() ?? 0,
+      trendAt: _time(m['trend_at']),
     );
   }
 }
