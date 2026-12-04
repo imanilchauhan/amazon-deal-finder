@@ -64,6 +64,14 @@ def rotation(slot: datetime) -> list[tuple[str, str, str]]:
     return COLLECTIONS[start:] + COLLECTIONS[:start]
 
 
+def with_utm(url: str, source: str, campaign: str, medium: str = "social") -> str:
+    """Tag a link to our own site so the website's Google Analytics shows where the visit came from."""
+    if "cartcrush.in" not in url and "pages.dev" not in url:
+        return url
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}utm_source={source}&utm_medium={medium}&utm_campaign={campaign}"
+
+
 def collection_url(slug: str, site_url: str = SITE_URL) -> str:
     return f"{site_url.rstrip('/')}/collections/{slug}"
 

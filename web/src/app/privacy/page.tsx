@@ -12,7 +12,7 @@ export default function Privacy() {
   return (
     <main className="prose">
       <h1>Privacy policy</h1>
-      <p>Last updated: 3 December 2026. This policy covers the cartcrush.in website and the CartCrush app for Android and iPhone.</p>
+      <p>Last updated: 4 December 2026. This policy covers the cartcrush.in website and the CartCrush app for Android and iPhone.</p>
       <h2>What we collect</h2>
       <p>
         CartCrush does not ask you to create an account and does not collect your name or payment details. We only collect
@@ -76,6 +76,12 @@ export default function Privacy() {
         deals&rdquo; message a day. To do this, Firebase creates a random device token for the app; we do not link it to you
         and do not use it for anything else. You can turn the notification off in the app (About) or in your phone&apos;s
         settings at any time.
+      </p>
+      <p>
+        The app uses Google Analytics for Firebase to count, anonymously, which screens are opened, what is searched, which
+        deals are viewed, saved or shared, and which are opened on Amazon. Firebase uses a random app-instance ID, your
+        device model, app version and approximate region; it does not use your advertising ID, and we see the results only
+        as totals. You can turn this off in the app under About &rarr; &ldquo;Share anonymous usage stats&rdquo;.
       </p>
       <p>
         Tapping &ldquo;Get this deal on Amazon&rdquo; opens Amazon in its own app or your browser; from there Amazon&apos;s

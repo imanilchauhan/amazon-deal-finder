@@ -13,13 +13,32 @@ import 'widgets/glass_tab_bar.dart';
 
 /// Bottom tabs: Home, Deals, Collections, Saved. Tabs keep their scroll position.
 /// The top bar and the tab bar are frosted glass floating over the content.
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
   static const _titles = ['CartCrush', 'All deals', 'Collections', 'Saved'];
+  static const _screens = ['home', 'deals', 'collections', 'saved'];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    ref.read(analyticsProvider).screen(_screens[ref.read(tabProvider)]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final analytics = ref.read(analyticsProvider);
+    ref.listen<int>(tabProvider, (prev, next) {
+      if (prev != next) analytics.screen(_screens[next]);
+    });
+    ref.listen<String>(dealsQueryProvider, (prev, next) {
+      if (next.trim().isNotEmpty && next != prev) analytics.search(next, from: _screens[ref.read(tabProvider)]);
+    });
     final tab = ref.watch(tabProvider);
     final savedCount = ref.watch(savedProvider).length;
     return Scaffold(
@@ -50,7 +69,10 @@ class AppShell extends ConsumerWidget {
               tooltip: 'About and settings',
               icon: Icons.info_outline,
               size: 40,
-              onPressed: () => AboutPage.open(context),
+              onPressed: () {
+                analytics.screen('about');
+                AboutPage.open(context);
+              },
             ),
           ),
         ],

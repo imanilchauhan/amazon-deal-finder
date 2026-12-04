@@ -69,7 +69,7 @@ class _HomeBody extends ConsumerWidget {
     final hero = dealOfTheHour(deals, now);
     if (Screenshots.openHero && hero != null && !_shotDone) {
       _shotDone = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => DealPage.open(context, hero));
+      WidgetsBinding.instance.addPostFrameCallback((_) => DealPage.open(context, hero, from: 'link'));
     }
     if (Screenshots.savedCount > 0 && !_shotDone) {
       _shotDone = true;
@@ -200,7 +200,7 @@ class _Hero extends ConsumerWidget {
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => DealPage.open(context, d),
+          onTap: () => DealPage.open(context, d, from: 'home'),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -255,7 +255,10 @@ class _Hero extends ConsumerWidget {
                 ],
                 const SizedBox(height: 12),
                 FilledButton(
-                  onPressed: () => ref.read(linksProvider).openExternal(d.url),
+                  onPressed: () {
+                    ref.read(analyticsProvider).amazonClick(d, from: 'home_deal_of_hour');
+                    ref.read(linksProvider).openExternal(d.url);
+                  },
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   child: const Text('Get this deal on Amazon'),
                 ),
@@ -302,7 +305,7 @@ class _Tiles extends ConsumerWidget {
           title: '${snippet(steal!.shortTitle)} · ${money(steal!.price)}',
           tint: Brand.coral,
           images: [steal!.imageUrl],
-          onTap: () => DealPage.open(context, steal!),
+          onTap: () => DealPage.open(context, steal!, from: 'home'),
         ),
       if (forHer != null)
         _Tile(
@@ -310,7 +313,7 @@ class _Tiles extends ConsumerWidget {
           title: '${snippet(forHer!.shortTitle)} · ${forHer!.discountPct}% off',
           tint: Brand.her,
           images: [forHer!.imageUrl],
-          onTap: () => DealPage.open(context, forHer!),
+          onTap: () => DealPage.open(context, forHer!, from: 'home'),
         ),
       if (home != null)
         _Tile(
@@ -318,7 +321,7 @@ class _Tiles extends ConsumerWidget {
           title: '${snippet(home!.shortTitle)} · ${home!.discountPct}% off',
           tint: Brand.homeTint,
           images: [home!.imageUrl],
-          onTap: () => DealPage.open(context, home!),
+          onTap: () => DealPage.open(context, home!, from: 'home'),
         ),
     ];
     return GridView.count(

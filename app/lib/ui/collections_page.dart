@@ -150,7 +150,10 @@ class CollectionPage extends ConsumerWidget {
               size: 40,
               tooltip: 'Open on the website',
               icon: Icons.public,
-              onPressed: () => ref.read(linksProvider).openExternal(col.pageUrl),
+              onPressed: () {
+                ref.read(analyticsProvider).openWebsite(col.pageUrl, from: 'collection');
+                ref.read(linksProvider).openSite(col.pageUrl, campaign: 'collection');
+              },
             ),
           ),
         ],

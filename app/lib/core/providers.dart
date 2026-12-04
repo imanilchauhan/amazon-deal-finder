@@ -10,6 +10,7 @@ import '../data/saved.dart';
 import '../data/taxonomy.dart';
 import '../logic/rules.dart';
 import 'screenshots.dart';
+import '../services/analytics.dart';
 import '../services/links.dart';
 
 /// The clock, overridable in tests.
@@ -33,6 +34,7 @@ final savedProvider =
     StateNotifierProvider<SavedNotifier, List<String>>((ref) => SavedNotifier(ref.watch(prefsProvider)));
 
 final linksProvider = Provider<Links>((ref) => const Links());
+final analyticsProvider = Provider<Analytics>((ref) => const Analytics());
 
 /// Bottom navigation tab, and the query the Deals tab should show (set from the home Ask bar).
 final tabProvider = StateProvider<int>((ref) => Screenshots.startTab);

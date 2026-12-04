@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config.dart';
 import '../core/providers.dart';
+import '../services/analytics.dart';
 import '../services/push.dart';
 import 'glass.dart';
 import 'theme.dart';
@@ -21,6 +22,7 @@ class AboutPage extends ConsumerStatefulWidget {
 
 class _AboutPageState extends ConsumerState<AboutPage> {
   late bool _push = Push.enabled(ref.read(prefsProvider));
+  late bool _stats = Analytics.enabled(ref.read(prefsProvider));
   bool _busy = false;
 
   @override
@@ -66,6 +68,18 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                     }
                   },
           ),
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+            title: const Text('Share anonymous usage stats'),
+            subtitle: const Text('Which screens and deals get opened. No name, email or advertising ID.'),
+            value: _stats,
+            onChanged: !Push.available || prefs == null
+                ? null
+                : (on) async {
+                    await Analytics.setEnabled(prefs, on);
+                    if (mounted) setState(() => _stats = on);
+                  },
+          ),
           const Divider(),
           const SectionTitle('Follow CartCrush'),
           for (final s in socials)
@@ -78,7 +92,10 @@ class _AboutPageState extends ConsumerState<AboutPage> {
               title: Text('${s.name} · ${s.handle}'),
               subtitle: Text(s.blurb),
               trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: () => links.openExternal(s.url),
+              onTap: () {
+                ref.read(analyticsProvider).openSocial(s.name);
+                links.openExternal(s.url);
+              },
             ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -92,19 +109,22 @@ class _AboutPageState extends ConsumerState<AboutPage> {
             leading: const Icon(Icons.public),
             title: const Text('Website'),
             subtitle: Text(AppConfig.siteUrl.replaceFirst('https://', '')),
-            onTap: () => links.openExternal(AppConfig.siteUrl),
+            onTap: () {
+              ref.read(analyticsProvider).openWebsite(AppConfig.siteUrl, from: 'about');
+              links.openSite(AppConfig.siteUrl, campaign: 'about');
+            },
           ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
             leading: const Icon(Icons.privacy_tip_outlined),
             title: const Text('Privacy policy'),
-            onTap: () => links.openExternal('${AppConfig.siteUrl}/privacy'),
+            onTap: () => links.openSite('${AppConfig.siteUrl}/privacy', campaign: 'about'),
           ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 20),
             leading: const Icon(Icons.info_outline),
             title: const Text('Affiliate disclosure'),
-            onTap: () => links.openExternal('${AppConfig.siteUrl}/affiliate-disclosure'),
+            onTap: () => links.openSite('${AppConfig.siteUrl}/affiliate-disclosure', campaign: 'about'),
           ),
           const Disclosure(withPriceNote: true),
         ],

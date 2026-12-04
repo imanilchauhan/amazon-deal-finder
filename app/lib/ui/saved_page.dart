@@ -59,7 +59,7 @@ class SavedPage extends ConsumerWidget {
                 leading: SizedBox(width: 52, height: 52, child: ProductImage(d?.imageUrl ?? '', padding: 4)),
                 title: Text(d?.shortTitle ?? 'Deal no longer listed', maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: const Text('Deal ended'),
-                onTap: d == null ? null : () => DealPage.open(context, d),
+                onTap: d == null ? null : () => DealPage.open(context, d, from: 'saved'),
                 trailing: IconButton(
                   tooltip: 'Remove',
                   icon: const Icon(Icons.close),

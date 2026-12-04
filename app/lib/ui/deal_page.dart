@@ -12,11 +12,14 @@ import 'widgets/common.dart';
 import 'widgets/deal_card.dart';
 
 class DealPage extends ConsumerStatefulWidget {
-  const DealPage(this.deal, {super.key});
+  const DealPage(this.deal, {super.key, this.from = 'list'});
   final Deal deal;
 
-  static Future<void> open(BuildContext context, Deal d) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => DealPage(d)));
+  /// Where it was opened from (home, deals, saved, collection, similar), for analytics.
+  final String from;
+
+  static Future<void> open(BuildContext context, Deal d, {String from = 'list'}) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => DealPage(d, from: from)));
 
   @override
   ConsumerState<DealPage> createState() => _DealPageState();
@@ -24,6 +27,12 @@ class DealPage extends ConsumerStatefulWidget {
 
 class _DealPageState extends ConsumerState<DealPage> {
   int _photo = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(analyticsProvider).viewDeal(widget.deal, from: widget.from);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +54,7 @@ class _DealPageState extends ConsumerState<DealPage> {
     final photos = d.gallery;
 
     Future<void> openAmazon() async {
+      ref.read(analyticsProvider).amazonClick(d, from: 'deal_page');
       final ok = await links.openExternal(d.url);
       if (!ok && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Couldn\'t open Amazon. Try again.')));
@@ -187,13 +197,19 @@ class _DealPageState extends ConsumerState<DealPage> {
                 tooltip: saved ? 'Remove from saved' : 'Save deal',
                 icon: saved ? Icons.favorite : Icons.favorite_border,
                 color: saved ? Brand.coral : null,
-                onPressed: () => ref.read(savedProvider.notifier).toggle(d.asin),
+                onPressed: () {
+                  ref.read(savedProvider.notifier).toggle(d.asin);
+                  ref.read(analyticsProvider).save(d, d.asin, saved: !saved);
+                },
               ),
               const SizedBox(width: 10),
               GlassIconButton(
                 tooltip: 'Share',
                 icon: Icons.ios_share,
-                onPressed: () => links.shareDeal(d, showPrice: fresh),
+                onPressed: () {
+                  ref.read(analyticsProvider).share(d);
+                  links.shareDeal(d, showPrice: fresh);
+                },
               ),
             ]),
           ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/providers.dart';
+import 'services/analytics.dart';
 import 'services/push.dart';
 import 'ui/app_shell.dart';
 import 'ui/theme.dart';
@@ -16,6 +17,7 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   // Push is optional: without Firebase config the app still works, just without notifications.
   await Push.init();
+  await Analytics.init(prefs);
   runApp(ProviderScope(
     overrides: [prefsProvider.overrideWithValue(prefs)],
     child: const CartCrushApp(),

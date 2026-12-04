@@ -153,7 +153,7 @@ def post_collection(posters: dict[str, object], slot: datetime, *, live=None, si
             continue
         out = []
         for platform, poster in targets.items():
-            text = col.build_collection_post(name, pitch, url, platform)
+            text = col.build_collection_post(name, pitch, col.with_utm(url, platform, "collection"), platform)
             post_id = None if dry_run else poster.post_text(text, due_at=slot)
             out.append({"slot": slot_key(slot), "asin": f"collection:{slug}", "platform": platform, "id": post_id})
         return out
