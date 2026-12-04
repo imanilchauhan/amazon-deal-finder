@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Deal } from "@/lib/deals";
-import { dealMatches, matchScore } from "@/lib/ask";
+import { ASK_EVENT, dealMatches, matchScore } from "@/lib/ask";
 import { withoutVariants } from "@/lib/variants";
 import { money } from "@/lib/format";
 import { DealCard } from "./DealCard";
@@ -92,6 +92,14 @@ export function Catalog({ deals, categories }: { deals: Deal[]; categories?: { s
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initialise from the URL after hydration
     setSt(fromUrl());
+    // A new search from the header, or Back/Forward, changes the URL without remounting.
+    const sync = () => setSt(fromUrl());
+    window.addEventListener(ASK_EVENT, sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener(ASK_EVENT, sync);
+      window.removeEventListener("popstate", sync);
+    };
   }, []);
   const update = (patch: Partial<State>) => {
     const next = { ...st, ...patch };

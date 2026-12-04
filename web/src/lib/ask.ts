@@ -3,6 +3,9 @@
  * filters the catalogue already understands (keywords, max price, who it's for). No AI service:
  * it runs in the browser, instantly and free.
  */
+/** Fired on window when a new search replaces the query on /deals (see AskBar, Catalog). */
+export const ASK_EVENT = "cartcrush:ask";
+
 export type Ask = { words: string[]; max?: number; min?: number; who?: "men" | "women" | "kids" };
 
 const WHO: [Ask["who"], RegExp][] = [

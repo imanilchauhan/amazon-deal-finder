@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { askToQuery } from "@/lib/ask";
+import { ASK_EVENT, askToQuery } from "@/lib/ask";
 import s from "./chrome.module.css";
 
 const EXAMPLES = ["warm jacket under ₹1,000 for my dad", "gift for mom under ₹500", "earbuds under 1500", "saree under 800"];
@@ -16,7 +16,17 @@ export function AskBar({ compact = false }: { compact?: boolean }) {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const t = text.trim();
-    if (t) router.push(`/deals?${askToQuery(t)}`);
+    if (!t) return;
+    const url = `/deals?${askToQuery(t)}`;
+    if (window.location.pathname === "/deals") {
+      // Already on the deals page: Next keeps the page mounted, so tell the catalogue the
+      // search changed instead of relying on a remount.
+      window.history.pushState(null, "", url);
+      window.dispatchEvent(new Event(ASK_EVENT));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      router.push(url);
+    }
   }
 
   return (
