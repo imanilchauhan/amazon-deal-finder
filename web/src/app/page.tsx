@@ -199,7 +199,7 @@ export default async function Home() {
       </section>
 
       {(lookOfDay || topTrending.length >= 3) && (
-        <section className={lk.duo} aria-label="Look of the day and trending now">
+        <section className={lk.duo} data-single={!lookOfDay || topTrending.length < 3 || undefined} aria-label="Look of the day and trending now">
           {lookOfDay && (
             <article className={lk.lotd}>
               <div className={lk.shots}>
