@@ -65,12 +65,14 @@ const icon = {
       <rect x="14" y="14" width="7" height="7" rx="2" />
     </>
   ),
+  looks: <path d="M8 3l4 2 4-2 5 4-3 3-2-1v12H8V9l-2 1-3-3z" />,
   saved: <path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1l8.8 8.8 8.8-8.8a5 5 0 0 0 0-7.1z" />,
 };
 
-const TABS = [
+const TABS: { href: string; label: string; icon: React.ReactNode; isNew?: boolean }[] = [
   { href: "/", label: "Home", icon: icon.home },
   { href: "/deals", label: "Deals", icon: icon.deals },
+  { href: "/looks", label: "Looks", icon: icon.looks, isNew: true },
   { href: "/collections", label: "Collections", icon: icon.collections },
   { href: "/saved", label: "Saved", icon: icon.saved },
 ];
@@ -87,6 +89,7 @@ export function TabBar() {
             {t.icon}
           </svg>
           {t.label}
+          {t.isNew && <span className={c.tabNew}>New</span>}
           {t.href === "/saved" && saved > 0 && (
             <span className={c.tabCount} aria-label={`${saved} saved`}>
               {saved}
