@@ -78,6 +78,12 @@ export default async function Home() {
     .sort((a, b) => (a.trendRank || 99) - (b.trendRank || 99) || (b.checkedAt || "").localeCompare(a.checkedAt || ""))
     .slice(0, 16);
   const looks = resolveLooks(products);
+  // Option B tiles: a look of the day (rotates daily) and the top 5 trending; the rows below skip them.
+  const dayNo = Math.floor((now.getTime() + 5.5 * 3600e3) / 86400e3);
+  const lookOfDay = looks.length ? looks[dayNo % looks.length] : undefined;
+  const otherLooks = looks.filter((l) => l !== lookOfDay);
+  const topTrending = trending.slice(0, 5);
+  const moreTrending = trending.slice(5);
   const day = now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   const instagram = SOCIALS.find((x) => x.name === "Instagram");
   const whatsapp = SOCIALS.find((x) => x.name === "WhatsApp");
@@ -192,18 +198,79 @@ export default async function Home() {
         )}
       </section>
 
-      {trending.length >= 4 && (
+      {(lookOfDay || topTrending.length >= 3) && (
+        <section className={lk.duo} aria-label="Look of the day and trending now">
+          {lookOfDay && (
+            <article className={lk.lotd}>
+              <div className={lk.shots}>
+                {lookOfDay.pieces.map((p, i) => (
+                  <a key={p.deal.asin} className={lk.shot} href={p.deal.url} target="_blank" rel="sponsored nofollow noopener" aria-label={`${p.role}: ${p.deal.shortTitle} on Amazon`}>
+                    <img src={p.deal.imageUrl} alt={p.deal.shortTitle} loading="lazy" decoding="async" />
+                    {i < lookOfDay.pieces.length - 1 && <span className={lk.plus} aria-hidden="true">+</span>}
+                  </a>
+                ))}
+              </div>
+              <div className={lk.info}>
+                <span className={lk.kicker}>Look of the day</span>
+                <span className={lk.swatches} aria-hidden="true">
+                  {lookOfDay.palette.map((col) => (
+                    <span key={col} style={{ background: col }} />
+                  ))}
+                </span>
+                <h2>
+                  <Link href={`/looks#${lookOfDay.slug}`}>{lookOfDay.name}</Link>
+                </h2>
+                <p>{lookOfDay.why}</p>
+                <p className={lk.total}>
+                  Both for <b>{money(lookOfDay.total)}</b>
+                  {lookOfDay.save > 0 && <span className={lk.save}> · save {money(lookOfDay.save)}</span>}
+                </p>
+                <div className={lk.ctas}>
+                  {lookOfDay.pieces.map((p, i) => (
+                    <a key={p.deal.asin} className={i === 0 ? lk.ctaRed : lk.ctaDark} href={p.deal.url} target="_blank" rel="sponsored nofollow noopener">
+                      Shop the {p.role.toLowerCase()}
+                    </a>
+                  ))}
+                </div>
+                <Link className={lk.more} href="/looks">All looks →</Link>
+              </div>
+            </article>
+          )}
+          {topTrending.length >= 3 && (
+            <article className={lk.top}>
+              <span className={lk.kickerGold}>📈 Trending on Amazon</span>
+              <h2>What India is buying today</h2>
+              <ol>
+                {topTrending.map((d, i) => (
+                  <li key={d.asin}>
+                    <b className={lk.rank}>{i + 1}</b>
+                    <img src={d.imageUrl} alt="" loading="lazy" />
+                    <Link href={`/deals/${d.slug}`}>
+                      <span>{d.shortTitle}</span>
+                      <small>{d.trendRank ? `#${d.trendRank} in ${d.trendList}` : d.trendList}</small>
+                    </Link>
+                    <b>{money(d.price, d.currency)}</b>
+                  </li>
+                ))}
+              </ol>
+              <Link className={lk.topMore} href="/deals?trending=1">See all trending →</Link>
+            </article>
+          )}
+        </section>
+      )}
+
+      {moreTrending.length >= 4 && (
         <DealRow
           title={<>📈 Trending on Amazon right now</>}
           label="Trending on Amazon right now"
           note="What India is buying: top sellers from Amazon's Best Sellers lists, checked every few hours. Some aren't discounted."
           href="/deals?trending=1"
           linkLabel="See all trending"
-          deals={trending}
+          deals={moreTrending}
         />
       )}
 
-      {looks.length >= 2 && (
+      {otherLooks.length >= 2 && (
         <section className={h.section} aria-labelledby="looks">
           <div className={h.head}>
             <div>
@@ -213,7 +280,7 @@ export default async function Home() {
             <Link href="/looks">All {looks.length} looks →</Link>
           </div>
           <div className={lk.rail}>
-            {looks.map((l) => (
+            {otherLooks.map((l) => (
               <LookCard key={l.slug} look={l} />
             ))}
           </div>
