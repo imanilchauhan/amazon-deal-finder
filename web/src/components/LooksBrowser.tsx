@@ -66,7 +66,7 @@ function LookBlock({ look }: { look: ResolvedLook }) {
           {look.pieces.length === 2 ? "Both" : "All"} for <b>{money(look.total)}</b>
           {look.save > 0 && <span className={s.save}> · save {money(look.save)}</span>}
         </p>
-        {look.checkedAt && <p className={s.asof}>Prices as of {istDateTime(look.checkedAt)} IST. Sold separately.</p>}
+        {look.checkedAt && <p className={s.asof}>Prices as of {istDateTime(look.checkedAt)}. Sold separately.</p>}
       </div>
     </section>
   );
