@@ -3,9 +3,8 @@
     {
       "id": "categories",
       "title": "What do you shop for most online?",
-      "hint": "Pick up to 3",
+      "hint": "Pick any",
       "type": "multi",
-      "max": 3,
       "required": true,
       "other": true,
       "options": [
