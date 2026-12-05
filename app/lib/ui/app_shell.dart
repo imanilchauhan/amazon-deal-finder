@@ -7,11 +7,12 @@ import 'collections_page.dart';
 import 'deals_page.dart';
 import 'glass.dart';
 import 'home_page.dart';
+import 'looks_page.dart';
 import 'saved_page.dart';
 import 'theme.dart';
 import 'widgets/glass_tab_bar.dart';
 
-/// Bottom tabs: Home, Deals, Collections, Saved. Tabs keep their scroll position.
+/// Bottom tabs: Home, Deals, Looks, Collections, Saved. Tabs keep their scroll position.
 /// The top bar and the tab bar are frosted glass floating over the content.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -21,8 +22,8 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  static const _titles = ['CartCrush', 'All deals', 'Collections', 'Saved'];
-  static const _screens = ['home', 'deals', 'collections', 'saved'];
+  static const _titles = ['CartCrush', 'All deals', 'Looks', 'Collections', 'Saved'];
+  static const _screens = ['home', 'deals', 'looks', 'collections', 'saved'];
 
   @override
   void initState() {
@@ -46,7 +47,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         titleSpacing: 20,
-        title: tab == 0
+        title: tab == Tabs.home
             ? Row(children: [
                 Container(
                   width: 28,
@@ -80,7 +81,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       body: GlassBackdrop(
         child: IndexedStack(
           index: tab,
-          children: const [HomePage(), DealsPage(), CollectionsPage(), SavedPage()],
+          children: const [HomePage(), DealsPage(), LooksPage(), CollectionsPage(), SavedPage()],
         ),
       ),
       bottomNavigationBar: GlassTabBar(
@@ -89,6 +90,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         tabs: [
           const GlassTab(icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'Home'),
           const GlassTab(icon: Icons.local_offer_outlined, selectedIcon: Icons.local_offer, label: 'Deals'),
+          const GlassTab(icon: Icons.checkroom_outlined, selectedIcon: Icons.checkroom, label: 'Looks', isNew: true),
           const GlassTab(
               icon: Icons.collections_bookmark_outlined,
               selectedIcon: Icons.collections_bookmark,

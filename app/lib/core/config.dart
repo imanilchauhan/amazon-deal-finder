@@ -14,6 +14,11 @@ class AppConfig {
   /// Collections, built with the website from the same cache.
   static String get collectionsUrl => '$siteUrl/app-data/collections.json';
 
+  /// Outfit combos, buying guides and sale seasons, also built with the website.
+  static String get looksUrl => '$siteUrl/app-data/looks.json';
+  static String get guidesUrl => '$siteUrl/app-data/guides.json';
+  static String get seasonsUrl => '$siteUrl/app-data/season.json';
+
   /// The once-a-day "new deals" notification (Firebase Cloud Messaging topic).
   static const pushTopic = 'daily-deals';
 

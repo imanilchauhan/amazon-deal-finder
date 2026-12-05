@@ -75,7 +75,23 @@ ThemeData buildTheme(Brightness b, {bool useGoogleFonts = true}) {
   final glassFill = dark ? Colors.white.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.58);
   final glassEdge = dark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.85);
   final text = useGoogleFonts ? GoogleFonts.interTextTheme(base.textTheme) : base.textTheme;
+  // Brand tap feedback: a soft coral ripple everywhere (cards, chips, tabs, list rows, buttons).
+  final splash = Brand.coral.withValues(alpha: dark ? 0.22 : 0.16);
+  final highlight = Brand.coral.withValues(alpha: dark ? 0.10 : 0.07);
+  final overlay = WidgetStateProperty.resolveWith<Color?>((s) {
+    if (s.contains(WidgetState.pressed)) return splash;
+    if (s.contains(WidgetState.hovered) || s.contains(WidgetState.focused)) return highlight;
+    return null;
+  });
   return base.copyWith(
+    splashColor: splash,
+    highlightColor: highlight,
+    hoverColor: highlight,
+    focusColor: highlight,
+    splashFactory: InkRipple.splashFactory,
+    textButtonTheme: TextButtonThemeData(style: ButtonStyle(overlayColor: overlay)),
+    iconButtonTheme: IconButtonThemeData(style: ButtonStyle(overlayColor: overlay)),
+    listTileTheme: ListTileThemeData(selectedColor: Brand.deep, iconColor: dark ? Colors.white70 : Brand.muted),
     scaffoldBackgroundColor: tones.bg,
     textTheme: text.apply(
       bodyColor: dark ? Colors.white : Brand.ink,
@@ -126,6 +142,7 @@ ThemeData buildTheme(Brightness b, {bool useGoogleFonts = true}) {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 48),
         backgroundColor: glassFill,
+        overlayColor: Brand.coral,
         side: BorderSide(color: glassEdge),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),

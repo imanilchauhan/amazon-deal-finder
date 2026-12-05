@@ -85,4 +85,11 @@ class Analytics {
       _log('open_website', {'link_url': _cut(url), 'from': from});
 
   Future<void> openSocial(String network) => _log('open_social', {'network': network});
+
+  /// Someone opened a look, guide, category or sale (content_type: look, guide, department, season).
+  Future<void> select(String type, String id, {required String from}) =>
+      _log('select_content', {'content_type': type, 'item_id': _cut(id), 'from': from});
+
+  /// A filter chip on a list (Looks: him/her/budget, a category inside a department).
+  Future<void> filter(String screen, String value) => _log('filter', {'screen': screen, 'value': _cut(value)});
 }

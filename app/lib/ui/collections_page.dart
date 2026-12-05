@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../data/collections.dart';
 import '../models/deal.dart';
 import 'glass.dart';
+import 'guides_page.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/deal_card.dart';
@@ -21,6 +22,7 @@ class CollectionsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cols = ref.watch(collectionsProvider);
     final catalog = ref.watch(catalogProvider).valueOrNull;
+    final guides = ref.watch(guidesProvider).valueOrNull ?? const [];
     return cols.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => StateMessage(
@@ -51,6 +53,20 @@ class CollectionsPage extends ConsumerWidget {
                       style: TextStyle(color: context.tones.muted)),
                 ),
               ),
+              if (guides.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: SectionTitle('Buying guides',
+                      action: 'All ${guides.length}', onAction: () => GuidesPage.open(context, ref, from: 'collections')),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.separated(
+                    itemCount: guides.length < 3 ? guides.length : 3,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) => GuideTile(guides[i], from: 'collections'),
+                  ),
+                ),
+              ],
               for (final (group, items) in groups) ...[
                 SliverToBoxAdapter(child: SectionTitle(group)),
                 SliverPadding(

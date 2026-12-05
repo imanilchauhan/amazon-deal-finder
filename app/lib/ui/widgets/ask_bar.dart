@@ -38,7 +38,7 @@ class _AskBarState extends ConsumerState<AskBar> {
     }
     ref.read(dealsQueryProvider.notifier).state = text.trim();
     ref.read(dealsDepartmentProvider.notifier).state = null;
-    ref.read(tabProvider.notifier).state = 1;
+    ref.read(tabProvider.notifier).state = Tabs.deals;
     FocusScope.of(context).unfocus();
   }
 

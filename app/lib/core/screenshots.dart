@@ -7,7 +7,7 @@ class Screenshots {
   /// No notification prompt, so it never covers a screenshot.
   static const enabled = bool.fromEnvironment('CC_SCREENSHOTS');
 
-  /// Tab to start on (0 Home, 1 Deals, 2 Collections, 3 Saved).
+  /// Tab to start on (0 Home, 1 Deals, 2 Looks, 3 Collections, 4 Saved).
   static const startTab = int.fromEnvironment('CC_START_TAB');
 
   /// Open the deal page of the home page's deal of the hour once deals have loaded.

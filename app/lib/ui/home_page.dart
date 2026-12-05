@@ -6,18 +6,24 @@ import '../core/providers.dart';
 import '../core/screenshots.dart';
 import '../data/catalog.dart';
 import '../data/collections.dart';
-import '../data/taxonomy.dart';
+import '../data/content.dart';
 import '../logic/format.dart';
 import '../logic/rules.dart';
 import '../models/deal.dart';
 import '../services/landing.dart';
 import 'collections_page.dart';
 import 'deal_page.dart';
+import 'department_page.dart';
+import 'guides_page.dart';
+import 'looks_page.dart';
+import 'season_page.dart';
+import 'trending_page.dart';
 import 'glass.dart';
 import 'theme.dart';
 import 'widgets/ask_bar.dart';
 import 'widgets/common.dart';
 import 'widgets/deal_card.dart';
+import 'widgets/sub_page.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -63,6 +69,9 @@ class _HomeBody extends ConsumerWidget {
     final tax = ref.watch(taxonomyProvider).valueOrNull;
     final cols = ref.watch(collectionsProvider).valueOrNull;
     final mood = ref.watch(homeMoodProvider);
+    final season = ref.watch(currentSeasonProvider);
+    final looks = ref.watch(resolvedLooksProvider) ?? const [];
+    final guides = ref.watch(guidesProvider).valueOrNull ?? const [];
     final t = Theme.of(context).textTheme;
 
     final deals = withoutVariants(c.live.where((d) => d.priceFresh(now)));
@@ -95,6 +104,8 @@ class _HomeBody extends ConsumerWidget {
     final pool = rest.where((d) => !used.contains(d.asin)).toList();
     final crushes =
         (mood == Mood.all ? pool : pool.where((d) => moodsOf(d, now).contains(mood))).take(12).toList();
+    final trending = trendingDeals(c, now).take(10).toList();
+    final lookOfDay = lookOfTheDay(looks, now);
     final day = DateFormat('EEEE, d MMM').format(now.add(const Duration(hours: 5, minutes: 30)));
 
     return CustomScrollView(
@@ -122,8 +133,36 @@ class _HomeBody extends ConsumerWidget {
             ),
           ),
         ),
+        if (season != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+              child: SeasonBanner(season, count: seasonDeals(season, deals, now).length),
+            ),
+          ),
         if (hero != null)
           SliverToBoxAdapter(child: _Hero(hero, reasons(hero, deals, now, (s) => tax?.departmentName(s) ?? 'its category'))),
+        if (trending.length >= 3) ...[
+          SliverToBoxAdapter(
+            child: NewSectionTitle('📈 Trending now',
+                isNew: true, action: 'See all', onAction: () => TrendingPage.open(context, ref, from: 'home')),
+          ),
+          SliverToBoxAdapter(child: DealRow(trending)),
+        ],
+        if (lookOfDay != null) ...[
+          SliverToBoxAdapter(
+            child: NewSectionTitle('Look of the day',
+                isNew: true,
+                action: 'All looks',
+                onAction: () => ref.read(tabProvider.notifier).state = Tabs.looks),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: LookCard(lookOfDay, from: 'home', compact: true),
+            ),
+          ),
+        ],
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -164,7 +203,7 @@ class _HomeBody extends ConsumerWidget {
               onPressed: () {
                 ref.read(dealsQueryProvider.notifier).state = '';
                 ref.read(dealsDepartmentProvider.notifier).state = null;
-                ref.read(tabProvider.notifier).state = 1;
+                ref.read(tabProvider.notifier).state = Tabs.deals;
               },
               child: Text('See all ${deals.length} deals'),
             ),
@@ -172,13 +211,31 @@ class _HomeBody extends ConsumerWidget {
         ),
         if (cols != null && cols.items.isNotEmpty) ...[
           SliverToBoxAdapter(
-            child: SectionTitle('Collections', action: 'All', onAction: () => ref.read(tabProvider.notifier).state = 2),
+            child: SectionTitle('Collections', action: 'All', onAction: () => ref.read(tabProvider.notifier).state = Tabs.collections),
           ),
           SliverToBoxAdapter(child: _CollectionStrip(cols, c)),
         ],
+        if (guides.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: NewSectionTitle('Buying guides',
+                isNew: true, action: 'All', onAction: () => GuidesPage.open(context, ref, from: 'home')),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 112 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6),
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                itemCount: guides.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (_, i) => GuideTile(guides[i], from: 'home', width: 300),
+              ),
+            ),
+          ),
+        ],
         if (tax != null) ...[
-          const SliverToBoxAdapter(child: SectionTitle('Shop by department')),
-          SliverToBoxAdapter(child: _Departments(tax, deals)),
+          const SliverToBoxAdapter(child: NewSectionTitle('Shop by category', isNew: true)),
+          SliverToBoxAdapter(child: DepartmentGrid(tax: tax, deals: deals)),
         ],
         const SliverToBoxAdapter(child: Disclosure(withPriceNote: true)),
         const GlassBottomGap(),
@@ -338,7 +395,7 @@ class _Tiles extends ConsumerWidget {
 
   void _toDeals(WidgetRef ref, String q) {
     ref.read(dealsQueryProvider.notifier).state = q;
-    ref.read(tabProvider.notifier).state = 1;
+    ref.read(tabProvider.notifier).state = Tabs.deals;
   }
 }
 
@@ -403,41 +460,6 @@ class _CollectionStrip extends StatelessWidget {
         itemCount: items.length,
         separatorBuilder: (_, __) => const SizedBox(width: 12),
         itemBuilder: (_, i) => SizedBox(width: 230, child: CollectionTile(items[i], catalog)),
-      ),
-    );
-  }
-}
-
-class _Departments extends ConsumerWidget {
-  const _Departments(this.tax, this.deals);
-  final Taxonomy tax;
-  final List<Deal> deals;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final counts = <String, int>{};
-    for (final d in deals) {
-      counts[d.department] = (counts[d.department] ?? 0) + 1;
-    }
-    final shelves = tax.departments.where((d) => (counts[d.slug] ?? 0) > 0).toList()
-      ..sort((a, b) => counts[b.slug]! - counts[a.slug]!);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final d in shelves)
-            ActionChip(
-              avatar: Text(d.icon),
-              label: Text('${d.name} · ${counts[d.slug]}'),
-              onPressed: () {
-                ref.read(dealsQueryProvider.notifier).state = '';
-                ref.read(dealsDepartmentProvider.notifier).state = d.slug;
-                ref.read(tabProvider.notifier).state = 1;
-              },
-            ),
-        ],
       ),
     );
   }
