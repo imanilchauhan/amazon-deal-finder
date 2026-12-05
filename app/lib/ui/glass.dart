@@ -207,7 +207,7 @@ class GlassChip extends StatelessWidget {
   }
 }
 
-/// A glass top bar: transparent app bar over a frosted strip, so content blurs as it scrolls under.
+/// The top bar used on every screen: an opaque strip that matches the page colour.
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GlassAppBar({super.key, required this.title, this.actions, this.leading, this.titleSpacing});
   final Widget title;
@@ -218,11 +218,16 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
+  // Solid strip in the page colour with a faint coral wash, so content scrolling under it is
+  // hidden cleanly (the old frosted bar let text show through and flickered on some phones).
   @override
   Widget build(BuildContext context) {
-    final tone = GlassTone.of(context, strength: 0.85);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = context.tones.bg;
+    final wash = Color.alphaBlend(Brand.coral.withValues(alpha: dark ? 0.10 : 0.07), bg);
+    final edge = (dark ? Colors.white : Brand.ink).withValues(alpha: dark ? 0.10 : 0.08);
     return AppBar(
-      backgroundColor: Colors.transparent,
+      backgroundColor: bg,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
@@ -230,19 +235,10 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: titleSpacing,
       title: title,
       actions: actions,
-      flexibleSpace: ClipRect(
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: _plain(context) ? 0 : 24, sigmaY: _plain(context) ? 0 : 24),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [tone.top, tone.bottom],
-              ),
-              border: Border(bottom: BorderSide(color: tone.edge)),
-            ),
-          ),
+      flexibleSpace: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [wash, bg]),
+          border: Border(bottom: BorderSide(color: edge)),
         ),
       ),
     );
