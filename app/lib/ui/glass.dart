@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'theme.dart';
 
@@ -207,7 +208,8 @@ class GlassChip extends StatelessWidget {
   }
 }
 
-/// The top bar used on every screen: an opaque strip that matches the page colour.
+/// The top bar on every screen: liquid glass like the floating tab bar. Content scrolling under it
+/// is blurred and tinted with the page colour, so it reads as colour, never as text behind text.
 class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GlassAppBar({super.key, required this.title, this.actions, this.leading, this.titleSpacing});
   final Widget title;
@@ -218,16 +220,18 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
-  // Solid strip in the page colour with a faint coral wash, so content scrolling under it is
-  // hidden cleanly (the old frosted bar let text show through and flickered on some phones).
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final plain = _plain(context);
     final bg = context.tones.bg;
-    final wash = Color.alphaBlend(Brand.coral.withValues(alpha: dark ? 0.10 : 0.07), bg);
-    final edge = (dark ? Colors.white : Brand.ink).withValues(alpha: dark ? 0.10 : 0.08);
+    // Heavier tint than the cards, so blurred text underneath can't be read.
+    final top = bg.withValues(alpha: plain ? 1 : (dark ? 0.78 : 0.74));
+    final bottom = bg.withValues(alpha: plain ? 1 : (dark ? 0.66 : 0.60));
+    final sheen = Colors.white.withValues(alpha: dark ? 0.06 : 0.45);
+    final edge = (dark ? Colors.white : Brand.ink).withValues(alpha: dark ? 0.12 : 0.07);
     return AppBar(
-      backgroundColor: bg,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
@@ -237,10 +241,75 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       actions: actions,
       flexibleSpace: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [wash, bg]),
-          border: Border(bottom: BorderSide(color: edge)),
+          boxShadow: plain
+              ? null
+              : [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.25 : 0.05), blurRadius: 18, offset: const Offset(0, 6))],
+        ),
+        child: ClipRect(
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: plain ? 0 : 30, sigmaY: plain ? 0 : 30, tileMode: TileMode.clamp),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom]),
+                border: Border(bottom: BorderSide(color: edge)),
+              ),
+              // A soft light sheen along the bottom edge, the "liquid" highlight the tab bar has.
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [sheen.withValues(alpha: 0), sheen, sheen.withValues(alpha: 0)]),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Covers the phone's own bottom bar (the 3-button bar or the gesture strip) with frosted page
+/// colour. Android 15+ always draws apps behind it, so without this the content shows through.
+class SystemNavShield extends StatelessWidget {
+  const SystemNavShield({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    final bg = context.tones.bg;
+    final style = SystemUiOverlayStyle(
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
+    );
+    return Stack(
+      children: [
+        child,
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: inset,
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: style,
+            sized: false,
+            child: IgnorePointer(
+              child: ClipRect(
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: _plain(context) ? 0 : 20, sigmaY: _plain(context) ? 0 : 20),
+                  child: ColoredBox(color: bg.withValues(alpha: _plain(context) ? 1 : 0.88)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
