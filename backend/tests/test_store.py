@@ -95,8 +95,9 @@ def test_empty_input_does_nothing(store, fake_db):
         ({"price": 1000}, 1000, 0, True),            # malformed state (no "at") -> post
         ({"price": 1000}, 1000, 48, False),          # same price, already posted
         ({"price": 1000}, 900, 2, False),            # dropped but posted too recently
-        ({"price": 1000}, 960, 48, False),           # only 4% lower
-        ({"price": 1000}, 950, 48, True),            # 5% lower and >24h
+        ({"price": 1000}, 960, 120, False),          # only 4% lower
+        ({"price": 1000}, 900, 48, False),           # 10% lower but within 4 days
+        ({"price": 1000}, 900, 120, True),           # 10% lower and >4 days
     ],
 )
 def test_needs_post(posted, price, hours_ago, expected):

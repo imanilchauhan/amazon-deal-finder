@@ -95,11 +95,13 @@ def doc_to_deal(doc: dict) -> Deal | None:
 
 def pick_deal(docs: list[dict], platforms: list[str], now: datetime,
               skip: set[str] | None = None, extra_titles: list[str] | None = None,
-              history: list | None = None, when: datetime | None = None) -> tuple[Deal, dict] | None:
+              history: list | None = None, when: datetime | None = None,
+              photo_ok: Callable[[dict], bool] | None = None) -> tuple[Deal, dict] | None:
     """The deal for the slot at `when` (default `now`), chosen by picker.rank: fresh, still
     needed by the most channels, then the best score (discount, season, audience and variety
     against `history`, the recent post log). `skip` ASINs and variants of `extra_titles`
-    (picked earlier in this run) are left out."""
+    (picked earlier in this run) are left out, and so are deals `photo_ok` rejects (a photo that
+    looks like one posted recently)."""
     from .picker import is_trending, log_from_docs, rank, recently_on, trend_slot
 
     skip = skip or set()
@@ -133,6 +135,8 @@ def pick_deal(docs: list[dict], platforms: list[str], now: datetime,
         deal = doc_to_deal(doc)
         if deal is None or (deal.discount_pct < 1 and not deal.trend_list):
             continue  # full-price collection products are never posted as deals (trending ones are)
+        if photo_ok is not None and not photo_ok(doc):
+            continue
         return deal, doc
     return None
 
@@ -164,11 +168,14 @@ RUNNER = os.environ.get("CARTCRUSH_RUNNER", "cloud")
 
 
 def run_once(store: DealStore, posters: dict[str, object], now: datetime, dry_run: bool = False,
-             slots: list[datetime] | None = None, collections: bool = False, live=None) -> QueueResult:
+             slots: list[datetime] | None = None, collections: bool = False, live=None,
+             photo_check: Callable[[list, datetime], object] | None = None) -> QueueResult:
     """Fill every free upcoming slot with its own deal, scheduled in Buffer for that time.
 
     Booked slots live in Firestore, so a second trigger in the same window posts nothing,
-    and a missed trigger is made up by the next run (it sees more empty slots)."""
+    and a missed trigger is made up by the next run (it sees more empty slots).
+
+    `photo_check(history, now)` builds a photos.PhotoCheck to skip look-alike photos (off when None)."""
     out = QueueResult()
     if not posters:
         log.info("no channels enabled; nothing to post")
@@ -184,6 +191,8 @@ def run_once(store: DealStore, posters: dict[str, object], now: datetime, dry_ru
 
     load_log = getattr(store, "post_log", None)
     history = merge_logs(load_log() if load_log else [], log_from_docs(docs))
+    photos = photo_check(history, now) if photo_check else None
+    record = getattr(store, "record_post", None)
     picked_asins: set[str] = set()
     picked_titles: list[str] = []
     from .collections import is_collection_slot
@@ -206,7 +215,7 @@ def run_once(store: DealStore, posters: dict[str, object], now: datetime, dry_ru
                 booked.add(slot_key(slot))
                 continue
         picked = pick_deal(docs, list(posters), now, skip=picked_asins, extra_titles=picked_titles,
-                           history=history, when=slot)
+                           history=history, when=slot, photo_ok=photos.ok if photos else None)
         if picked is None:
             if not dry_run and claim is not None:
                 store.release_slot(key)
@@ -232,11 +241,19 @@ def run_once(store: DealStore, posters: dict[str, object], now: datetime, dry_ru
                 out.errors.append({"slot": slot_key(slot), "asin": deal.asin, "platform": platform, "error": str(exc)})
                 continue
             store.mark_posted(deal, platform, post_id)
+            if record is not None:
+                try:
+                    record(doc, platform, slot, post_id)
+                except Exception as exc:  # noqa: BLE001 - the history is for reports, never blocks posting
+                    log.warning("post history not saved for %s: %s", deal.asin, exc)
             out.posts.append({"slot": slot_key(slot), "asin": deal.asin, "platform": platform, "id": post_id})
             sent += 1
         if sent:
             booked.add(slot_key(slot))
-            history.append(LogEntry.from_doc(doc, slot))
+            ihash = photos.hash_of(doc) if photos else ""
+            if photos:
+                photos.remember(doc)
+            history.append(LogEntry.from_doc(doc, slot, ihash=ihash))
         elif not dry_run and claim is not None:
             store.release_slot(key)
     if out.posts and not dry_run:
@@ -375,8 +392,15 @@ def main() -> int:
                 return 2
             result = run_test(store, test_platform, posters[test_platform], datetime.now(timezone.utc))
         else:
+            photo_check = None
+            if _bool("PHOTO_CHECK", True):
+                from .photos import PhotoCheck
+                from .picker import IMAGE_DAYS, IMAGE_DISTANCE
+
+                def photo_check(history, when):
+                    return PhotoCheck(history, when, days=IMAGE_DAYS, max_distance=IMAGE_DISTANCE)
             result = run_once(store, posters, datetime.now(timezone.utc), dry_run=_bool("DRY_RUN"),
-                              collections=_bool("COLLECTION_POSTS", True))
+                              collections=_bool("COLLECTION_POSTS", True), photo_check=photo_check)
     except StoreError as exc:
         log.error("%s", exc)
         return 3

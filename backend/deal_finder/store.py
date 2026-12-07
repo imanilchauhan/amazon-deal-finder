@@ -22,8 +22,8 @@ from .models import Deal
 log = logging.getLogger(__name__)
 
 PLATFORMS = ("x", "facebook", "instagram")
-REPOST_DROP_PCT = 5  # re-post a deal only if the price fell at least this much since last post
-REPOST_MIN_HOURS = 24
+REPOST_DROP_PCT = 10  # re-post a deal only if the price fell at least this much since last post
+REPOST_MIN_HOURS = 96  # and never within 4 days (picker.recently_on adds the 2-week rule)
 
 
 class StoreError(RuntimeError):
@@ -63,7 +63,7 @@ def _field_filter(field: str, op: str, value):
 def needs_post(doc: dict, platform: str, now: datetime) -> bool:
     """Has this deal never been posted on `platform`, or has its price dropped enough since?"""
     posted = (doc.get("posted") or {}).get(platform)
-    if not posted:
+    if not isinstance(posted, dict) or not posted:
         return True
     last_price = posted.get("price")
     last_at = posted.get("at")
@@ -383,6 +383,19 @@ class DealStore:
 
         self._db.collection("meta").document("post_log").set(
             {"entries": [e.to_dict() for e in entries[-LOG_KEEP:]], "updated_at": self._now()})
+
+    # ---- post history (post_history/<slot>_<asin>_<platform>: every post, for reports) --
+    def record_post(self, doc: dict, platform: str, slot: datetime, post_id) -> None:
+        from .picker import product_type
+
+        key = f"{slot.strftime('%Y%m%dT%H%M')}_{doc.get('asin', '')}_{platform}"
+        self._db.collection("post_history").document(key).set({
+            "asin": doc.get("asin", ""), "platform": platform, "at": slot, "booked_at": self._now(),
+            "price": doc.get("price"), "discount_pct": doc.get("discount_pct"),
+            "title": str(doc.get("title", ""))[:120], "brand": str(doc.get("brand") or "").lower(),
+            "department": doc.get("department"), "category": doc.get("category"),
+            "type": product_type(doc.get("title", "")), "post_id": str(post_id or ""),
+        })
 
     def map_social_post(self, collection: str, post_id: str, deal: Deal) -> None:
         if collection not in {"ig_media", "fb_posts"}:
