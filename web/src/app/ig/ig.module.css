@@ -1,0 +1,156 @@
+.page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+.hero {
+  text-align: center;
+  padding: 8px 0 20px;
+}
+.kicker {
+  margin: 0 0 6px;
+  color: var(--brand-deep);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hero h1 {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 40px);
+  line-height: 1.1;
+}
+.lead {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.group {
+  display: grid;
+  gap: 10px;
+}
+.day {
+  margin: 14px 4px 0;
+  font-size: 15px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.item {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--glass-edge, var(--line));
+  border-radius: 20px;
+  background: var(--surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+.latest {
+  border-color: var(--cta);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cta) 22%, transparent), var(--glass-shadow);
+}
+.item img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #fff;
+}
+.body {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.newest {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cta);
+  color: #fff;
+  font-weight: 800;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.price {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: baseline;
+}
+.price strong {
+  font-size: 18px;
+}
+.price s {
+  color: var(--muted);
+  font-size: 14px;
+}
+.off {
+  color: var(--good, #15803d);
+  font-weight: 700;
+  font-size: 14px;
+}
+.asof {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.buy,
+.more {
+  justify-self: start;
+  margin-top: 6px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 15px;
+  text-decoration: none;
+}
+.buy {
+  background: var(--cta);
+  color: #fff;
+}
+.buy:hover {
+  background: var(--brand-deep);
+}
+.more {
+  border: 1px solid var(--line);
+  color: inherit;
+}
+.skeleton {
+  min-height: 124px;
+  opacity: 0.5;
+}
+.empty {
+  text-align: center;
+  color: var(--muted);
+}
+.note {
+  margin: 24px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}

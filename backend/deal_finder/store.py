@@ -327,11 +327,15 @@ class DealStore:
         return [d for d in docs if d.get("active")]
 
     # ---- posting state -----------------------------------------------------
-    def mark_posted(self, deal: Deal, platform: str, post_id: str) -> None:
+    def mark_posted(self, deal: Deal, platform: str, post_id: str, due: datetime | None = None) -> None:
+        """Record a post. `at` is when it was booked; `due` is when it goes live (its slot)."""
         if platform not in PLATFORMS:
             raise ValueError(platform)
         ref = self._db.collection("deals").document(deal.asin)
-        data = {"posted": {platform: {"at": self._now(), "price": deal.price, "id": str(post_id)}}}
+        stamp = {"at": self._now(), "price": deal.price, "id": str(post_id)}
+        if due is not None:
+            stamp["due"] = due
+        data = {"posted": {platform: stamp}}
         if platform == "x":
             data["x_status"] = "posted"
         ref.set(data, merge=True)

@@ -109,3 +109,30 @@ def test_trending_and_picks_due_from_snapshot():
     assert trending_due(snap, 1, now) == ["OLDER"]
     assert picks_due(snap, 5, now) == ["NEW", "P1"]
     assert picks_due(snap, 0, now) == []
+
+
+def test_posts_are_written_into_the_snapshot_with_their_slot():
+    from datetime import datetime, timezone
+
+    from deal_finder.catalog import entry, mark_posts
+
+    class Cache:
+        def __init__(self, snap):
+            self.snap, self.saved = snap, None
+
+        def load(self):
+            return self.snap
+
+        def save(self, snap):
+            self.saved = snap
+            return 1
+
+    now = datetime(2026, 12, 8, 17, 0, tzinfo=timezone.utc)
+    c = Cache({"deals": {"B01": {"title": "x"}, "B02": {"title": "y"}}})
+    n = mark_posts(c, [{"asin": "B01", "platform": "instagram", "slot": "2026-12-08T18:30:00Z", "id": "z1"},
+                       {"asin": "B09", "platform": "instagram", "slot": "2026-12-08T19:30:00Z", "id": "z2"},
+                       {"asin": "B02", "platform": "x", "slot": "2026-12-08T19:30:00Z", "id": None}], now)
+    assert n == 1
+    assert c.saved["deals"]["B01"]["posted"]["instagram"]["due"] == "2026-12-08T18:30:00Z"
+    e = entry({"posted": {"instagram": {"at": now, "due": now, "price": 9, "id": "1"}, "x_manual_at": now}})
+    assert set(e["posted"]) == {"instagram"} and set(e["posted"]["instagram"]) == {"at", "due"}

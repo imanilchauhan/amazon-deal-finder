@@ -53,8 +53,9 @@ def entry(doc: dict) -> dict:
     posted = doc.get("posted") or {}
     if isinstance(posted, dict):
         # Only which channels and when: enough for the admin's badges and "posted N h ago".
-        out["posted"] = {p: {"at": _json((v or {}).get("at"))} for p, v in posted.items()
-                         if not str(p).endswith("_manual_at")}
+        # `due` (when the post goes live) lets the website's /ig page list Instagram posts in order.
+        out["posted"] = {p: {k: _json(v[k]) for k in ("at", "due") if v.get(k)}
+                         for p, v in posted.items() if isinstance(v, dict) and not str(p).endswith("_manual_at")}
     return out
 
 
@@ -157,6 +158,33 @@ def needs_full_sync(snapshot: dict | None, now: datetime, dirty_at=None) -> bool
         return True
     dirty = _parse(_json(dirty_at)) if dirty_at is not None else None
     return dirty is not None and dirty > synced
+
+
+def mark_posts(cache: CatalogCache, posts: list[dict], now: datetime) -> int:
+    """Write this run's bookings ({"asin", "platform", "slot"}) into the cached snapshot right
+    away, so the website's /ig page knows what goes out when without waiting for the next
+    scrape. Never raises; returns how many products were updated."""
+    try:
+        snapshot = cache.load()
+        if not snapshot or not posts:
+            return 0
+        deals = snapshot.get("deals") or {}
+        n = 0
+        for p in posts:
+            d = deals.get(p.get("asin"))
+            if d is None or not p.get("id"):
+                continue
+            stamp = (d.setdefault("posted", {})).setdefault(p["platform"], {})
+            stamp["at"] = _json(now)
+            stamp["due"] = p["slot"]
+            n += 1
+        if n:
+            snapshot["updated_at"] = _json(now)
+            cache.save(snapshot)
+        return n
+    except Exception as exc:  # noqa: BLE001 - the cache is an optimisation, never fail the run
+        log.warning("catalog cache not updated with posts: %s", exc)
+        return 0
 
 
 def sync(cache: CatalogCache, store, *, upserts: dict[str, dict], deactivated: Iterable[str],

@@ -23,7 +23,7 @@ class Store:
     def post_candidates(self, limit=300):
         return self.docs
 
-    def mark_posted(self, deal, platform, post_id):
+    def mark_posted(self, deal, platform, post_id, due=None):
         self.marked.append((deal.asin, platform, post_id))
 
     def booked_slots(self):

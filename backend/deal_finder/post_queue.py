@@ -240,7 +240,7 @@ def run_once(store: DealStore, posters: dict[str, object], now: datetime, dry_ru
                 log.error("%s post failed for %s at %s: %s", platform, deal.asin, slot_key(slot), exc)
                 out.errors.append({"slot": slot_key(slot), "asin": deal.asin, "platform": platform, "error": str(exc)})
                 continue
-            store.mark_posted(deal, platform, post_id)
+            store.mark_posted(deal, platform, post_id, due=slot)
             if record is not None:
                 try:
                     record(doc, platform, slot, post_id)
@@ -404,6 +404,11 @@ def main() -> int:
     except StoreError as exc:
         log.error("%s", exc)
         return 3
+    cards_url, cards_secret = _str("CARDS_BASE_URL"), _str("CARDS_UPLOAD_SECRET")
+    if result.posts and cards_url and cards_secret and not _bool("DRY_RUN"):
+        from .catalog import CatalogCache, mark_posts
+
+        mark_posts(CatalogCache(cards_url, cards_secret), result.posts, datetime.now(timezone.utc))
     log.info("done: %s", json.dumps(result.__dict__, default=str))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
