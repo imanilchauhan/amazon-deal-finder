@@ -388,6 +388,20 @@ class DealStore:
         self._db.collection("meta").document("post_log").set(
             {"entries": [e.to_dict() for e in entries[-LOG_KEEP:]], "updated_at": self._now()})
 
+    # ---- comment-to-DM rules (comment_dm.py) ---------------------------------------
+    def recent_posted(self, platform: str, since: datetime) -> list[dict]:
+        """Deals posted on `platform` since `since` (by booking time), with their asin."""
+        try:
+            snaps = self._db.collection("deals").where(
+                filter=_field_filter(f"posted.{platform}.at", ">=", since)).stream()
+            return [{**s.to_dict(), "asin": s.id} for s in snaps]
+        except Exception as exc:  # noqa: BLE001
+            raise StoreError(f"Firestore read failed: {exc}") from exc
+
+    def mark_dm_rule(self, asin: str, platform: str, post_id: str, rule_id: str) -> None:
+        self._db.collection("deals").document(asin).set(
+            {"posted": {platform: {"dm_rule_for": post_id, "dm_rule": rule_id}}}, merge=True)
+
     # ---- post history (post_history/<slot>_<asin>_<platform>: every post, for reports) --
     def record_post(self, doc: dict, platform: str, slot: datetime, post_id) -> None:
         from .picker import product_type

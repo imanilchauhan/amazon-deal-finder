@@ -404,6 +404,12 @@ def main() -> int:
     except StoreError as exc:
         log.error("%s", exc)
         return 3
+    from . import comment_dm
+
+    zkey = _str("ZERNIO_API_KEY")
+    if zkey and comment_dm.enabled() and not _bool("DRY_RUN"):
+        # Posts that have gone live get their "comment LINK -> DM" rule (and old rules are removed).
+        comment_dm.sync(store, comment_dm.ZernioApi(zkey), datetime.now(timezone.utc))
     cards_url, cards_secret = _str("CARDS_BASE_URL"), _str("CARDS_UPLOAD_SECRET")
     if result.posts and cards_url and cards_secret and not _bool("DRY_RUN"):
         from .catalog import CatalogCache, mark_posts

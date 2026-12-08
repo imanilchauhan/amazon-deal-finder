@@ -57,7 +57,7 @@ def test_instagram_caption_is_compliant():
     deal = make_deal()
     text = build_instagram_post(deal, category_tag="Room Heaters")
     assert "#ad As an Amazon Associate I earn from qualifying purchases." in text
-    assert "link in our bio" in text
+    assert "LINK" in text and "bio" in text  # comment-to-DM prompt plus the bio link
     assert "amazon" not in " ".join(w for w in text.split() if w.startswith("#")).lower()
     assert "#roomheaters" in text
     assert deal.url not in text  # links in captions aren't clickable

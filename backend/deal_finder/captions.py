@@ -204,6 +204,8 @@ def build_facebook_post(deal: Deal, *, theme: str = "", department: str = "") ->
         _price_line(deal),
         f"🛒 Get it here: {deal.url}",
         "",
+        _pick(FB_FOLLOW, deal),
+        "",
         f"#ad {AMAZON_DISCLOSURE} Price at the time of posting; Amazon prices change fast.",
         _hashtags(["#dealsindia", "#cartcrush"], theme, department),
     ]
@@ -211,6 +213,29 @@ def build_facebook_post(deal: Deal, *, theme: str = "", department: str = "") ->
 
 
 IG_CAPTION_MAX = 2200
+
+
+# Instagram calls to action, one set per post (chosen by the product, so a retry keeps the same text).
+# "Comment LINK" is answered by a DM with the product's Amazon link (comment_dm.py).
+IG_CTAS = [
+    ("💬 Comment LINK and we'll DM you the link", "🔗 Or tap the link in our bio, it's at the top", "❤️ Save this for later"),
+    ("💬 Want it? Comment LINK and it's in your DMs", "🔗 Or tap the link in bio", "📤 Send this to someone who'd love it"),
+    ("💬 Comment LINK for the Amazon link by DM", "🔗 Link in bio works too, newest at the top", "➕ Follow @crush_cart_deals for daily price drops"),
+    ("💬 Drop a LINK in the comments, we'll DM it to you", "🔗 Or use the link in our bio", "❤️ Save it before the price changes"),
+]
+FB_FOLLOW = [
+    "👍 Follow CartCrush Deals for daily price drops",
+    "👍 Follow the Page so you don't miss tomorrow's deals",
+    "🔔 Follow CartCrush Deals: new price drops every hour",
+]
+
+
+def _pick(options: list, deal: Deal):
+    return options[sum(map(ord, deal.asin)) % len(options)]
+
+
+def _ig_cta(deal: Deal) -> tuple[str, ...]:
+    return _pick(IG_CTAS, deal)
 
 
 def build_instagram_post(deal: Deal, *, category_tag: str = "", theme: str = "", department: str = "") -> str:
@@ -225,7 +250,7 @@ def build_instagram_post(deal: Deal, *, category_tag: str = "", theme: str = "",
         name,
         "",
         _price_line(deal),
-        "🔗 Tap the link in our bio, then search for this product on cartcrush.in",
+        *_ig_cta(deal),
         "",
         f"#ad {AMAZON_DISCLOSURE} Price at the time of posting; Amazon prices change fast.",
         "",
