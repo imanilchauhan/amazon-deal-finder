@@ -44,6 +44,13 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // Survey answers (written by the /api/survey Pages Function with a service account).
+    // Only the owner can read them, in /admin.
+    match /survey_responses/{id} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

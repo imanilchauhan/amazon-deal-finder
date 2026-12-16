@@ -34,6 +34,7 @@ import { CATALOG_URL } from "@/lib/catalog-url";
 import { PLATFORMS, ShareKit, type PlatformId } from "./ShareKit";
 import { WhatsAppDigest } from "./WhatsAppDigest";
 import { CollectionsAdmin } from "./CollectionsAdmin";
+import { SurveyAdmin } from "./SurveyAdmin";
 import s from "./admin.module.css";
 
 // The owner's Firebase user ID (not personal: it reveals nothing). Firestore rules check the same ID.
@@ -128,7 +129,7 @@ function toRow(asin: string, data: Record<string, unknown>): Row {
   const postedAt = Math.max(0, ...Object.values(posted).map((p) => millis(p?.at)));
   return { ...toDeal(asin, data), source: String(data.source ?? "scraper"), postedAt };
 }
-type Tab = "library" | "add" | "collections";
+type Tab = "library" | "add" | "collections" | "survey";
 
 function Studio({ user }: { user: User }) {
   const [tab, setTab] = useState<Tab>("library");
@@ -195,7 +196,7 @@ function Studio({ user }: { user: User }) {
       <header className={s.top}>
         <div className={s.titleBlock}>
           <h1>Studio</h1>
-          <p>Add products, post deals and curate collections.</p>
+          <p>Add products, post deals, curate collections and read survey answers.</p>
         </div>
         <div className={s.tabs} role="tablist" aria-label="Sections">
           {(
@@ -203,6 +204,7 @@ function Studio({ user }: { user: User }) {
               ["library", "Library"],
               ["add", "Add product"],
               ["collections", "Collections"],
+              ["survey", "Survey"],
             ] as const
           ).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
@@ -220,6 +222,7 @@ function Studio({ user }: { user: User }) {
         </div>
       </header>
 
+      {tab !== "survey" && (
       <div className={s.kpis}>
         <div className={s.kpi}>
           <span>Live deals</span>
@@ -242,6 +245,7 @@ function Studio({ user }: { user: User }) {
           <small>Mac + cloud runners</small>
         </div>
       </div>
+      )}
 
       {err && <p className={s.error}>{err}</p>}
       {tab === "library" && <Library rows={rows} setRows={setRows} loading={loading} reload={load} setErr={setErr} />}
@@ -256,6 +260,7 @@ function Studio({ user }: { user: User }) {
         />
       )}
       {tab === "collections" && <CollectionsAdmin />}
+      {tab === "survey" && <SurveyAdmin />}
     </div>
   );
 }

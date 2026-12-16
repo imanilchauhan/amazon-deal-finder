@@ -162,3 +162,24 @@
   .studioBody { grid-template-columns: 1fr; padding: 14px; }
   .stage { height: auto; width: min(100%, 300px); justify-self: center; }
 }
+
+/* Survey tab */
+.surveyWrap { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.surveyGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(60px, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.barLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barTrack { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.barFill { display: block; height: 100%; border-radius: inherit; background: var(--brand, #e5484d); }
+.barNum { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 56px; text-align: right; }
+.barNum small { font-weight: 500; color: var(--muted); }
+.days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 160px; }
+.dayCol { display: grid; grid-template-rows: auto 1fr auto; align-items: end; justify-items: center; height: 100%; gap: 4px; }
+.dayNum { font-size: 12px; font-weight: 700; min-height: 14px; }
+.dayBar { width: 100%; min-height: 2px; border-radius: 6px 6px 2px 2px; background: var(--brand, #e5484d); align-self: end; }
+.dayLabel { font-size: 11px; color: var(--muted); }
+.texts { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.tableWrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th, .table td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+.table th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; border-top: 0; }
