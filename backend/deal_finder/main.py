@@ -205,10 +205,14 @@ def build_deps(cfg: Config) -> Deps:
     from functools import partial
 
     from . import graphics
+    from .creators_api import CreatorsApi
     from .scraper import scrape_deals
 
+    api = CreatorsApi.from_env(cfg.associate_tag, cfg.domain)
+    log.info("creators api: %s", "on" if api else "off (no credentials)")
     base_scrape = partial(
         scrape_deals,
+        api=api,
         marketplace=cfg.marketplace,
         domain=cfg.domain,
         currency=cfg.currency,

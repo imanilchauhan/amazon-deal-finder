@@ -333,6 +333,22 @@ def normalize_product(
         return None
 
 
+def prefetch_from_api(api, asins: list[str]) -> dict[str, dict]:
+    """Product details for `asins` from the Creators API, or {} when there is no API, it is
+    off, or it fails (the run then reads product pages as before)."""
+    if api is None or not getattr(api, "enabled", False) or not asins:
+        return {}
+    from .creators_api import CreatorsApiError
+
+    try:
+        got = api.get_items(asins)
+    except CreatorsApiError as exc:
+        log.warning("creators api unavailable, reading product pages instead: %s", exc)
+        return {}
+    log.info("creators api: %d of %d products", len(got), len(asins))
+    return got
+
+
 def _polite_pause(min_s: float = 2.0, max_s: float = 5.0) -> None:
     time.sleep(random.uniform(min_s, max_s))
 
@@ -349,6 +365,7 @@ def scrape_deals(
     asins: list[str] | None = None,
     extra_asins: list[str] | None = None,
     full_price_asins: list[str] | None = None,
+    api=None,
 ) -> list[Deal]:
     """Launch headless Chromium, collect deal ASINs, extract product details.
 
@@ -357,7 +374,9 @@ def scrape_deals(
     Both accept any real discount (>= 1%): they were chosen because they sell, not
     because of the size of the drop.
     `full_price_asins`: hand-picked collection products, re-checked first and kept even
-    at full price (no discount required)."""
+    at full price (no discount required).
+    `api`: a creators_api.CreatorsApi; when set, product details come from GetItems and a
+    product page is opened only for ASINs the API did not return."""
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     from playwright.sync_api import sync_playwright
@@ -420,10 +439,29 @@ def scrape_deals(
             trend_cap = max(2, max_products // TREND_SHARE)
             trend_only = 0
             log.info("%d trending candidates from popularity lists", len(trends))
+            from_api = prefetch_from_api(api, queue[: limit * 2 + len(pinned)])
 
             for asin in queue:
                 if len(deals) >= limit:
                     break
+                if asin in from_api:
+                    deal = normalize_product(
+                        from_api[asin],
+                        asin=asin,
+                        marketplace=marketplace,
+                        domain=domain,
+                        currency=currency,
+                        tag=tag,
+                        min_discount_pct=0 if asin in full_price else (1 if asin in pinned else min_discount_pct),
+                        trend=trends.get(asin),
+                    )
+                    if deal and deal.trend_list and deal.discount_pct < min_discount_pct and asin not in pinned:
+                        if trend_only >= trend_cap:
+                            continue
+                        trend_only += 1
+                    if deal:
+                        deals.append(deal)
+                    continue
                 _polite_pause()
                 try:
                     page.goto(f"https://{domain}/dp/{asin}", wait_until="domcontentloaded")
