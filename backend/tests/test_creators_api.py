@@ -100,6 +100,13 @@ def test_prefetch_falls_back_to_pages_on_denial():
     assert prefetch_from_api(None, ["B1"]) == {}
 
 
+def test_partial_results_kept_when_later_batch_throttled():
+    asins = [f"B{i:09d}" for i in range(12)]
+    api, _ = make([TOKEN, Resp(200, {"itemsResult": {"items": [item(a) for a in asins[:10]]}}),
+                   Resp(429), Resp(429), Resp(429)])
+    assert len(api.get_items(asins)) == 10
+
+
 def test_429_retries():
     api, http = make([TOKEN, Resp(429), Resp(200, {"itemsResult": {"items": [item("B1")]}})])
     assert "B1" in api.get_items(["B1"])

@@ -176,7 +176,7 @@ class CreatorsApi:
                 self.enabled = False
                 raise CreatorsApiDenied(f"{operation} refused ({resp.status_code}): {resp.text[:200]}")
             if resp.status_code == 429 and attempt < 2:
-                self._sleep(2 * (attempt + 1))
+                self._sleep(5 * (attempt + 1))  # new accounts get a low rate: back off 5 s, then 10 s
                 continue
             if resp.status_code != 200:
                 raise CreatorsApiError(f"{operation} failed ({resp.status_code}): {resp.text[:200]}")
@@ -191,8 +191,18 @@ class CreatorsApi:
         for i in range(0, len(ids), BATCH):
             if not self.enabled:
                 break
-            data = self._post("getItems", {"itemIds": ids[i:i + BATCH], "itemIdType": "ASIN",
-                                           "resources": RESOURCES})
+            try:
+                data = self._post("getItems", {"itemIds": ids[i:i + BATCH], "itemIdType": "ASIN",
+                                               "resources": RESOURCES})
+            except CreatorsApiDenied:
+                if out:
+                    break  # keep what we have; the rest falls back to product pages
+                raise
+            except CreatorsApiError as exc:
+                if out:
+                    log.warning("creators api stopped after %d products: %s", len(out), exc)
+                    break
+                raise
             items = _get(data, "itemsResult", "items") or _get(data, "items") or []
             for item in items if isinstance(items, list) else []:
                 asin = _get(item, "asin")
