@@ -29,7 +29,7 @@ FIELDS = (
     "title", "price", "original_price", "discount_pct", "currency", "image_url", "images", "url",
     "active", "updated_at", "scraped_at", "first_seen_at", "department", "category", "brand",
     "gender", "source", "x_status", "collection_pick", "last_drop_at", "trend_list", "trend_rank",
-    "trend_at",
+    "trend_at", "coupon", "promo_code", "promo_text", "promo_until",
 )
 
 

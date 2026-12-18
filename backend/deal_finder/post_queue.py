@@ -24,7 +24,7 @@ from .store import DealStore, StoreError, needs_post
 log = logging.getLogger("deal_finder.post_queue")
 
 FRESH_HOURS = 24  # never post a price older than this (Amazon prices change fast)
-OPTIONAL_FIELDS = {"images", "trend_list", "trend_rank"}
+OPTIONAL_FIELDS = {"images", "trend_list", "trend_rank", "coupon", "promo_code", "promo_text"}
 DEAL_FIELDS = [f.name for f in fields(Deal) if f.name not in OPTIONAL_FIELDS]
 
 
@@ -88,6 +88,13 @@ def doc_to_deal(doc: dict) -> Deal | None:
     if doc.get("trend_list") and is_trending(doc, datetime.now(timezone.utc)):
         payload["trend_list"] = str(doc["trend_list"])[:80]
         payload["trend_rank"] = int(doc.get("trend_rank") or 0)
+    if isinstance(doc.get("coupon"), str) and doc["coupon"]:
+        payload["coupon"] = doc["coupon"][:20]
+    until = doc.get("promo_until")
+    if doc.get("promo_code") and (until is None or until > datetime.now(timezone.utc)):
+        payload["promo_code"] = str(doc["promo_code"])[:30]
+        if doc.get("promo_text"):
+            payload["promo_text"] = str(doc["promo_text"])[:100]
     if schema_errors(payload):
         return None
     return Deal(**{**payload, "images": tuple(payload.get("images") or ())})

@@ -27,6 +27,7 @@ from .models import (
     clean_title,
     compute_discount_pct,
     extract_asin,
+    parse_coupon,
     parse_price,
     validate_deal,
 )
@@ -105,6 +106,13 @@ EXTRACT_PRODUCT_JS = """
     savings_text: firstText([
       '#corePriceDisplay_desktop_feature_div .savingsPercentage',
       '.savingsPercentage',
+    ]),
+    coupon_text: firstText([
+      '#couponText',
+      'label[id^="couponText"]',
+      '#promoPriceBlockMessage_feature_div label',
+      '#promoPriceBlockMessage_feature_div .promoPriceBlockMessage',
+      '#vpcButton ~ label',
     ]),
     image: image,
     images: gallery,
@@ -324,6 +332,7 @@ def normalize_product(
         "url": affiliate_url(asin, tag, domain),
         "marketplace": marketplace,
         "scraped_at": (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat(),
+        "coupon": parse_coupon(raw.get("coupon_text")),
         **({"trend_list": trend[0][:80], "trend_rank": min(int(trend[1]), 1000)} if trend else {}),
     }
     try:

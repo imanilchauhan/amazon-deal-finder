@@ -51,8 +51,23 @@ DEAL_SCHEMA: dict = {
         # Seen on an Amazon Best Sellers / Movers & Shakers list: which one, and its rank there.
         "trend_list": {"type": "string", "maxLength": 80},
         "trend_rank": {"type": "integer", "minimum": 0, "maximum": 1000},
+        # A coupon shown on the product page when we checked, e.g. "₹50" or "5%" ("" = none).
+        "coupon": {"type": "string", "maxLength": 20},
+        # A promo code added by hand in Firestore (promo_code / promo_text / promo_until).
+        "promo_code": {"type": "string", "maxLength": 30},
+        "promo_text": {"type": "string", "maxLength": 100},
     },
 }
+
+COUPON_RE = re.compile(r"(₹\s?[\d,]+(?:\.\d+)?|\d{1,2}\s?%)")
+
+
+def parse_coupon(text: str | None) -> str:
+    """'Apply ₹50 coupon' -> '₹50'; 'Save 5% with coupon' -> '5%'; anything else -> ''."""
+    if not text or "coupon" not in text.lower():
+        return ""
+    m = COUPON_RE.search(text)
+    return re.sub(r"\s", "", m.group(1)) if m else ""
 
 _VALIDATOR = Draft202012Validator(DEAL_SCHEMA)
 
@@ -76,6 +91,19 @@ class Deal:
     images: tuple[str, ...] = ()
     trend_list: str = ""   # e.g. "Best Sellers in Kitchen" when found on an Amazon popularity list
     trend_rank: int = 0    # its position on that list (1 = top)
+    coupon: str = ""       # coupon on the product page when checked, e.g. "₹50" or "5%"
+    promo_code: str = ""   # set by hand in Firestore, never by the scraper
+    promo_text: str = ""
+
+    @property
+    def offer_lines(self) -> list[str]:
+        """Extra-saving lines for captions: the page coupon, then a promo code."""
+        out = []
+        if self.coupon:
+            out.append(f"🎟 Extra {self.coupon} off with the coupon on the product page (while it lasts)")
+        if self.promo_code:
+            out.append(f"🏷 Use code {self.promo_code}" + (f": {self.promo_text}" if self.promo_text else ""))
+        return out
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -89,6 +117,10 @@ class Deal:
         if not self.trend_list:
             d.pop("trend_list")
             d.pop("trend_rank")
+        # The coupon is always written ("" clears an expired one); promo codes are only ever
+        # set by hand, so the scraper never writes them.
+        d.pop("promo_code")
+        d.pop("promo_text")
         return d
 
     @property

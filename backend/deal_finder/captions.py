@@ -103,6 +103,10 @@ def build_tweet(deal: Deal) -> str:
         f" · save {money(deal.savings, deal.currency)}"
     )
     tags = "#Ad #Deals"
+    if deal.coupon:
+        price_line += f"\n🎟 +{deal.coupon} coupon on the page"
+    if deal.promo_code:
+        price_line += f"\n🏷 Code {deal.promo_code}"
     title = short_title(deal.title)
     if deal.trend_only:
         price_line = f"📈 {deal.trend_line()} · {money(deal.price, deal.currency)}"
@@ -202,6 +206,7 @@ def build_facebook_post(deal: Deal, *, theme: str = "", department: str = "") ->
         short_title(deal.title, max_chars=110),
         "",
         _price_line(deal),
+        *deal.offer_lines,
         f"🛒 Get it here: {deal.url}",
         "",
         _pick(FB_FOLLOW, deal),
@@ -250,6 +255,7 @@ def build_instagram_post(deal: Deal, *, category_tag: str = "", theme: str = "",
         name,
         "",
         _price_line(deal),
+        *deal.offer_lines,
         *_ig_cta(deal),
         "",
         f"#ad {AMAZON_DISCLOSURE} Price at the time of posting; Amazon prices change fast.",
