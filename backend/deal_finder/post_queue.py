@@ -141,6 +141,43 @@ def pick_deal(docs: list[dict], platforms: list[str], now: datetime,
     return None
 
 
+CAMPAIGN_EVERY = 3  # default: 2 of every 3 hourly slots go to the campaign, the rest to normal picks
+
+
+def is_campaign_slot(slot: datetime, every: int = CAMPAIGN_EVERY) -> bool:
+    """With every=3, IST hours 9, 12, 15, 18, 21 stay normal and the rest are campaign slots.
+    every=1 makes every slot a campaign slot."""
+    every = max(1, int(every or CAMPAIGN_EVERY))
+    return every == 1 or slot.astimezone(IST).hour % every != 0
+
+
+def campaign_pick(camp_docs: list[dict], platforms: list[str], now: datetime, when: datetime,
+                  skip: set[str], extra_titles: list[str],
+                  photo_ok: Callable[[dict], bool] | None = None) -> tuple[Deal, dict] | None:
+    """The next campaign product, in the campaign's order, that has a price under 24 hours old,
+    is still needed by a channel and is not a variant of one picked this run. The picker's
+    variety caps (type, brand, category) don't apply: the order already mixes the list."""
+    from .picker import recently_on
+
+    for doc in camp_docs:
+        if doc.get("asin") in skip or not doc.get("active", True):
+            continue
+        updated = doc.get("updated_at")
+        if updated is None or now - updated > timedelta(hours=FRESH_HOURS):
+            continue
+        if not any(needs_post(doc, p, now) and not recently_on(doc, p, when) for p in platforms):
+            continue
+        if any(t != doc.get("title") and is_near_duplicate(doc.get("title", ""), t) for t in extra_titles):
+            continue
+        deal = doc_to_deal(doc)
+        if deal is None or deal.discount_pct < 1:
+            continue
+        if photo_ok is not None and not photo_ok(doc):
+            continue
+        return deal, doc
+    return None
+
+
 def post_collection(posters: dict[str, object], slot: datetime, *, live=None, site_url: str | None = None,
                     dry_run: bool = False) -> list[dict]:
     """Share this week's collection on X and Facebook in `slot`. Returns the posts made
@@ -197,6 +234,18 @@ def run_once(store: DealStore, posters: dict[str, object], now: datetime, dry_ru
     picked_titles: list[str] = []
     from .collections import is_collection_slot
 
+    camp, camp_docs = None, []
+    load_camp = getattr(store, "campaign", None)
+    if load_camp is not None:
+        try:
+            camp = load_camp()
+            camp_docs = store.deals_by_asin(camp["asins"]) if camp else []
+        except StoreError as exc:
+            log.warning("campaign not loaded: %s", exc)
+            camp, camp_docs = None, []
+    if camp:
+        log.info("campaign %s: %d products", camp.get("name", "active"), len(camp_docs))
+
     for slot in free:
         key = slot_key(slot)
         claim = getattr(store, "claim_slot", None)
@@ -214,8 +263,15 @@ def run_once(store: DealStore, posters: dict[str, object], now: datetime, dry_ru
                 out.posts.extend(made)
                 booked.add(slot_key(slot))
                 continue
-        picked = pick_deal(docs, list(posters), now, skip=picked_asins, extra_titles=picked_titles,
-                           history=history, when=slot, photo_ok=photos.ok if photos else None)
+        picked = None
+        if camp_docs and is_campaign_slot(slot, camp.get("every", CAMPAIGN_EVERY)):
+            picked = campaign_pick(camp_docs, list(posters), now, slot, picked_asins, picked_titles,
+                                   photo_ok=photos.ok if photos else None)
+            if picked:
+                log.info("campaign pick for %s: %s", slot_key(slot), picked[0].asin)
+        if picked is None:
+            picked = pick_deal(docs, list(posters), now, skip=picked_asins, extra_titles=picked_titles,
+                               history=history, when=slot, photo_ok=photos.ok if photos else None)
         if picked is None:
             if not dry_run and claim is not None:
                 store.release_slot(key)

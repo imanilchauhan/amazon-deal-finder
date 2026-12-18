@@ -340,6 +340,34 @@ class DealStore:
             data["x_status"] = "posted"
         ref.set(data, merge=True)
 
+    # ---- campaigns (campaigns/active = an ordered list of products to post first) --
+    def campaign(self) -> dict | None:
+        """The active campaign {name, asins, until, every}, or None when there is none or it ended."""
+        try:
+            snap = self._db.collection("campaigns").document("active").get()
+        except Exception as exc:  # noqa: BLE001
+            raise StoreError(f"Firestore read failed: {exc}") from exc
+        if not getattr(snap, "exists", False):
+            return None
+        data = snap.to_dict() or {}
+        until = data.get("until")
+        if not data.get("asins") or (until is not None and until < self._now()):
+            return None
+        return data
+
+    def deals_by_asin(self, asins) -> list[dict]:
+        """The deal documents for these ASINs (missing ones left out), in the given order."""
+        asins = [a for a in dict.fromkeys(asins) if a]
+        if not asins:
+            return []
+        coll = self._db.collection("deals")
+        try:
+            snaps = {s.id: s for s in self._db.get_all([coll.document(a) for a in asins])}
+        except Exception as exc:  # noqa: BLE001
+            raise StoreError(f"Firestore read failed: {exc}") from exc
+        return [{**(snaps[a].to_dict() or {}), "asin": a} for a in asins
+                if a in snaps and getattr(snaps[a], "exists", False)]
+
     # ---- posting slots (meta/post_slots.slots = ISO UTC times already booked) --
     def booked_slots(self) -> set[str]:
         snap = self._db.collection("meta").document("post_slots").get()
